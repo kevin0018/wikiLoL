@@ -10,21 +10,23 @@ profiles, ranks, champion masteries, and champion data.
 [Live demo](https://wiki-lol-k.vercel.app/) ·
 [Riot Developer Portal](https://developer.riotgames.com/apis)
 
-[![wikiLoL interface preview](./docs/wikiLoL-preview.png)](https://wiki-lol-k.vercel.app/)
+[![Kaori's ranked profile and recent match history](./docs/wikiLoL-profile-en.jpg)](https://wiki-lol-k.vercel.app/account?gameName=Kaori&tagLine=EUW33&region=EUW)
 
 ## Highlights
 
 - Look up a Riot ID to view its level, ranked standings, and champion masteries.
+- Browse match history 20 games at a time with items, farm, kill participation,
+  and multikill badges. Open a game to see both teams' scoreboards, damage,
+  gold, and farm.
 - Compare two players—even across different regions—through a shareable URL.
 - Browse the current and LoL Classic champion rosters, filter them by role, and
-  open each champion's lore and skin gallery.
+  explore their skin galleries. In Classic, read archived champion lore in an
+  illustrated book and view historical splash art.
 - Use the interface in English or Spanish, with browser-language detection and
   a persisted manual preference.
 - Check the EUW Challenger leaderboard directly from the home page.
 
-The interface has a custom visual direction inspired by the archives of
-Runeterra. It is more than a thin layer over Riot's APIs: the application owns
-its public contracts, error handling, caching strategy, and visual assets.
+[![Ahri's illustrated lore book in LoL Classic](./docs/wikiLoL-classic-en.jpg)](https://wiki-lol-k.vercel.app/champions/Jade_Ahri)
 
 ## Architecture
 
@@ -41,9 +43,9 @@ flowchart LR
   contracts --> api
 ```
 
-The browser never contacts Riot directly or needs to know the active Data
-Dragon version. The backend composes the data, validates upstream responses,
-and proxies every visual asset.
+The frontend uses the backend for Riot API data and remote images. The backend
+keeps the Riot API key server-side and validates upstream data. The frontend
+serves the archived Classic splash art extracted at build time.
 
 ### Decisions worth reviewing
 
@@ -117,9 +119,10 @@ origins on port 5173 are allowed during development. Set the backend URL in
 VITE_BACKEND_URL=http://localhost:3000
 ```
 
-Start the frontend and backend:
+Build the shared contracts and start the frontend and backend:
 
 ```bash
+pnpm --filter @wikilol/contracts build
 pnpm dev
 ```
 
@@ -169,12 +172,22 @@ Before removing previous deployments, verify these routes on the new URL:
 | `GET /api/account/profile` | Player profile by Riot ID |
 | `GET /api/account/rank` | Player ranked standings |
 | `GET /api/account/mastery` | Highest champion masteries |
+| `GET /api/account/activity` | First page of recent matches and most-played champions |
+| `GET /api/account/activity/matches` | Older match history, 20 matches per page |
+| `GET /api/account/matches/:matchId` | Scoreboard, items, damage, gold, and farm for both teams |
 | `GET /api/account/most-played` | Most-played champions from recent matches |
 | `GET /api/league/challenger` | Challenger leaderboard |
+| `GET /api/league/challenger/picks` | Recent champion picks for up to five leaderboard players |
 | `GET /api/assets/*` | Cacheable image proxy |
 
-The backend discovers and caches the current Data Dragon version. Public asset
-URLs remain stable and do not expose the patch number.
+The backend caches the current Data Dragon patch and reuses match payloads
+across history and scoreboards. The Classic gallery prefers verified historical
+art from Riot's Classic catalog and uses the official 5.24.1 archive when
+Classic serves the same art as the current catalog.
+
+Account and league routes share a limit of 30 requests per IP per minute per
+backend instance. When Riot responds with `429`, the instance pauses requests
+to that Riot host for the time specified by `Retry-After`.
 
 ## Legal notice
 

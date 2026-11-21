@@ -10,22 +10,24 @@ campeones de League of Legends.
 [Demo en vivo](https://wiki-lol-k.vercel.app/) ·
 [Riot Developer Portal](https://developer.riotgames.com/apis)
 
-[![Vista previa de la interfaz de wikiLoL](./docs/wikiLoL-preview-es.png)](https://wiki-lol-k.vercel.app/)
+[![Clasificación e historial de partidas de Kaori](./docs/wikiLoL-profile-es.jpg)](https://wiki-lol-k.vercel.app/account?gameName=Kaori&tagLine=EUW33&region=EUW)
 
 ## Características destacadas
 
 - Buscar un Riot ID y consultar su nivel, clasificación y maestrías.
+- Consultar el historial de 20 en 20, con objetos, farm, participación en bajas
+  y multibajas. Al abrir una partida se muestra el marcador de los dos equipos
+  con el daño, el oro y el farm de cada jugador.
 - Comparar dos jugadores —incluso de regiones distintas— mediante una URL
   compartible.
-- Recorrer los catálogos actual y LoL Classic, filtrarlos por rol y abrir el
-  lore y la galería de aspectos de cada personaje.
+- Recorrer los catálogos actual y LoL Classic, filtrarlos por rol y explorar
+  sus galerías de aspectos. En Classic se puede leer la historia de los
+  campeones en un libro ilustrado y ver sus splash arts históricos.
 - Utilizar la interfaz en inglés o español, con detección del idioma del
   navegador y preferencia manual persistente.
 - Consultar la clasificación Challenger de EUW desde la portada.
 
-La interfaz utiliza una dirección visual propia inspirada en los archivos de
-Runaterra. No es una capa directa sobre las API de Riot: la aplicación controla
-sus contratos públicos, errores, estrategia de caché y recursos visuales.
+[![Libro ilustrado de la historia de Ahri en LoL Classic](./docs/wikiLoL-classic-es.jpg)](https://wiki-lol-k.vercel.app/champions/Jade_Ahri)
 
 ## Arquitectura
 
@@ -42,9 +44,10 @@ flowchart LR
   contracts --> api
 ```
 
-El navegador nunca contacta directamente con Riot ni conoce la versión activa
-de Data Dragon. El backend compone los datos, valida las respuestas externas y
-actúa como proxy de todos los recursos visuales.
+El frontend usa el backend para obtener datos de Riot e imágenes remotas. El
+backend mantiene la clave de Riot en el servidor y valida las respuestas
+externas. El frontend sirve las ilustraciones históricas de Classic que se
+extraen durante la compilación.
 
 ### Decisiones que merece la pena revisar
 
@@ -121,9 +124,10 @@ Configura la URL del backend en `frontend/.env`:
 VITE_BACKEND_URL=http://localhost:3000
 ```
 
-Inicia el frontend y el backend:
+Compila los contratos compartidos e inicia el frontend y el backend:
 
 ```bash
+pnpm --filter @wikilol/contracts build
 pnpm dev
 ```
 
@@ -173,12 +177,22 @@ Antes de retirar despliegues anteriores, comprueba estas rutas en la nueva URL:
 | `GET /api/account/profile` | Perfil por Riot ID |
 | `GET /api/account/rank` | Clasificación del jugador |
 | `GET /api/account/mastery` | Mejores maestrías de campeón |
+| `GET /api/account/activity` | Primera página del historial y campeones más jugados |
+| `GET /api/account/activity/matches` | Partidas anteriores, 20 por página |
+| `GET /api/account/matches/:matchId` | Marcador, objetos, daño, oro y farm de los dos equipos |
 | `GET /api/account/most-played` | Campeones más jugados en partidas recientes |
 | `GET /api/league/challenger` | Clasificación Challenger |
+| `GET /api/league/challenger/picks` | Campeones jugados recientemente por hasta cinco jugadores de la clasificación |
 | `GET /api/assets/*` | Proxy cacheable de imágenes |
 
-El backend descubre y cachea la versión actual de Data Dragon. Las URLs
-públicas de assets permanecen estables y no exponen el número de parche.
+El backend guarda en caché el parche actual de Data Dragon y reutiliza los
+datos de partidas entre el historial y el marcador. La galería Classic usa
+las ilustraciones históricas verificadas del catálogo Classic de Riot y
+recurre al archivo oficial 5.24.1 cuando Classic sirve el arte actual.
+
+Las rutas de cuenta y liga comparten un límite de 30 peticiones por IP y minuto
+en cada instancia del backend. Si Riot devuelve `429`, la instancia pausa
+las llamadas a ese host durante el tiempo indicado en `Retry-After`.
 
 ## Aviso legal
 
