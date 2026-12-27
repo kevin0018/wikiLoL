@@ -64,6 +64,7 @@ export function summarizePerformance(history: RecentMatch[]) {
     kda: deaths ? (kills + assists) / deaths : null,
     csPerMinute: seconds ? farm * 60 / seconds : null,
     participation: participationGames ? Math.round(participation / participationGames) : null,
+    mostPlayed: [...champions.values()].sort((a, b) => b.games - a.games).slice(0, 4),
     champions: [...champions.values()]
       .filter((champion) => champion.wins > 0)
       .sort((a, b) => b.wins - a.wins || a.games - b.games)

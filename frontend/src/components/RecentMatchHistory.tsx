@@ -5,7 +5,6 @@ import { useI18n, type TranslationKey } from "../i18n/I18nProvider";
 import { api } from "../services/api";
 import { ChevronIcon } from "./Icons";
 import { MatchDetailsDialog } from "./MatchDetailsDialog";
-import { RecentPerformance } from "./RecentPerformance";
 import { ErrorState } from "./States";
 
 const queueLabels: Partial<Record<number, TranslationKey>> = {
@@ -99,35 +98,34 @@ export function RecentMatchHistory({
     <section className="profile-history" aria-labelledby="recent-match-title">
       <header className="match-feed-header">
         <h2 id="recent-match-title" ref={titleRef} tabIndex={-1}>{t("account.recentMatches")}</h2>
-        {!loading && !error && <RecentPerformance matches={matches} />}
+        {!loading && !error && (pageIndex > 0 || nextPage !== null) && (
+          <nav className="match-pagination" aria-label={t("account.matchPagination")} aria-busy={moreMatches.isPending}>
+            <span className="match-page-number" role="status">{t("account.matchPage", { page: pageIndex + 1 })}</span>
+            <div className="match-page-actions">
+              <button
+                type="button"
+                disabled={pageIndex === 0 || moreMatches.isPending}
+                onClick={() => {
+                  moreMatches.reset();
+                  showPage(pageIndex - 1);
+                }}
+              >
+                <ChevronIcon />
+                <span>{t("account.previousMatchPage")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!canGoNext || moreMatches.isPending}
+                onClick={showNextPage}
+              >
+                <span>{t(moreMatches.isPending ? "account.loadingMatchPage" : "account.nextMatchPage")}</span>
+                <ChevronIcon />
+              </button>
+            </div>
+            {moreMatches.isError && <p role="alert">{t("account.moreMatchesError")}</p>}
+          </nav>
+        )}
       </header>
-      {!loading && !error && (pageIndex > 0 || nextPage !== null) && (
-        <nav className="match-pagination" aria-label={t("account.matchPagination")} aria-busy={moreMatches.isPending}>
-          <span className="match-page-number" role="status">{t("account.matchPage", { page: pageIndex + 1 })}</span>
-          <div className="match-page-actions">
-            <button
-              type="button"
-              disabled={pageIndex === 0 || moreMatches.isPending}
-              onClick={() => {
-                moreMatches.reset();
-                showPage(pageIndex - 1);
-              }}
-            >
-              <ChevronIcon />
-              {t("account.previousMatchPage")}
-            </button>
-            <button
-              type="button"
-              disabled={!canGoNext || moreMatches.isPending}
-              onClick={showNextPage}
-            >
-              {t(moreMatches.isPending ? "account.loadingMatchPage" : "account.nextMatchPage")}
-              <ChevronIcon />
-            </button>
-          </div>
-          {moreMatches.isError && <p role="alert">{t("account.moreMatchesError")}</p>}
-        </nav>
-      )}
       {error ? (
         <ErrorState
           {...(!retryAfter && { retry })}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -108,12 +108,17 @@ it("keeps the available history visible when the other player is throttled", asy
     </QueryClientProvider>,
   );
 
-  await screen.findByRole("table", { name: "Rendimiento reciente" });
-  await screen.findByText(/Límite de solicitudes/);
-  expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
-  expect(screen.getByText("8,7")).toBeTruthy();
-  expect(screen.getByText("Central")).toBeTruthy();
-  expect(screen.getByText("Sin muertes")).toBeTruthy();
-  expect(screen.getByText("Mínimo 6 partidas")).toBeTruthy();
-  expect(screen.getByText("Bravo#TAG · KR")).toBeTruthy();
+  const first = within(await screen.findByRole("article", { name: "Alpha#TAG · EUW" }));
+  const second = within(await screen.findByRole("article", { name: "Bravo#TAG · KR" }));
+  await first.findByRole("region", { name: "Rendimiento reciente" });
+  await second.findByText(/Límite de solicitudes/);
+  expect(second.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  expect(second.queryByText("CS/min")).toBeNull();
+  expect(first.getByText("Última partida")).toBeTruthy();
+  expect(first.getByText("8,7")).toBeTruthy();
+  expect(first.getByText("Central")).toBeTruthy();
+  expect(first.getByText("Sin muertes")).toBeTruthy();
+  expect(first.getByText("Tendencia a partir de 6 partidas")).toBeTruthy();
+  expect(screen.getByAltText("Garen").getAttribute("src")).toBe("/api/assets/skin/Garen/13.jpg");
+  expect(screen.getByAltText("Darius").getAttribute("src")).toBe("/api/assets/skin/Darius/15.jpg");
 });

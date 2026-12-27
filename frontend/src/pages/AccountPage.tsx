@@ -6,6 +6,8 @@ import { RefreshIcon } from "../components/Icons";
 import { PageTransition } from "../components/PageTransition";
 import { PlayerSearch } from "../components/PlayerSearch";
 import { RankCard, RankQueueSwitcher } from "../components/RankCard";
+import { RecentBreakdown, RecentForm } from "../components/RecentPerformance";
+import { summarizePerformance } from "../lib/performance";
 import { RecentMatchHistory } from "../components/RecentMatchHistory";
 import { ErrorState, LoadingState } from "../components/States";
 import { api, ApiError } from "../services/api";
@@ -93,6 +95,8 @@ export function AccountPage() {
   );
   const primaryRank = soloRank ?? flexRank;
 
+  const matches = activity.data?.matches ?? [];
+  const summary = summarizePerformance(matches);
   const splashUrl = championSplashUrl(mastery.data?.[0]?.championImageUrl);
   const refreshing = profile.isFetching || ranks.isFetching || mastery.isFetching || activity.isFetching;
 
@@ -163,37 +167,9 @@ export function AccountPage() {
       </div>
 
       <div className="account-layout">
-        <RecentMatchHistory
-          key={JSON.stringify([profile.data.puuid, profile.data.region, dataDragonLocale])}
-          puuid={profile.data.puuid}
-          nextStart={activity.data?.nextStart ?? null}
-          matches={activity.data?.matches ?? []}
-          region={profile.data.region}
-          playerName={profile.data.gameName}
-          tagLine={profile.data.tagLine}
-          loading={activity.isPending}
-          error={activity.isError}
-          retryAfter={retryAfter}
-          retry={() => void activity.refetch()}
-        />
+        {summary && <RecentForm summary={summary} matches={matches} />}
         <aside className="account-side">
-          <div className="account-activity-panel">
-            {activity.isPending ? (
-              <LoadingState label={t("account.loadingMatches")} />
-            ) : (
-              <ChampionStatList
-                label={activity.data?.matches.length
-                  ? t("account.matchesEyebrow", { count: activity.data.matches.length })
-                  : t("account.recentMatches")}
-                title={t("account.mostPlayed")}
-                emptyMessage={t(activity.isError ? "common.error.message" : "account.matchesEmpty")}
-                champions={(activity.data?.mostPlayed ?? []).map((champion) => ({
-                  ...champion,
-                  value: `${champion.gamesPlayed.toLocaleString(locale)} ${t("common.games")}`,
-                }))}
-              />
-            )}
-          </div>
+          {summary && <RecentBreakdown key={profile.data.puuid} summary={summary} />}
           <div className="account-mastery-panel">
             {mastery.isPending ? (
               <LoadingState label={t("account.loadingMastery")} />
@@ -212,6 +188,19 @@ export function AccountPage() {
             )}
           </div>
         </aside>
+        <RecentMatchHistory
+          key={JSON.stringify([profile.data.puuid, profile.data.region, dataDragonLocale])}
+          puuid={profile.data.puuid}
+          nextStart={activity.data?.nextStart ?? null}
+          matches={matches}
+          region={profile.data.region}
+          playerName={profile.data.gameName}
+          tagLine={profile.data.tagLine}
+          loading={activity.isPending}
+          error={activity.isError}
+          retryAfter={retryAfter}
+          retry={() => void activity.refetch()}
+        />
       </div>
     </PageTransition>
   );

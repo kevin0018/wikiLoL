@@ -136,9 +136,6 @@ it("replaces the visible page and reuses it on back-and-forward navigation", asy
   expect(previous.disabled).toBe(true);
   fireEvent.click(next);
   await screen.findByText("Page 2");
-  expect(screen.getByText("Last 20 · 20W / 0L")).toBeTruthy();
-  expect(screen.getByText("Last 10 vs previous 10")).toBeTruthy();
-  expect(screen.getByText("Ahri").closest(".performance-groups")).toBeTruthy();
   expect(screen.getByRole("button", { name: /Garen.*Triple kill/ })).toBeTruthy();
   expect(screen.getAllByRole("button", { name: /Open scoreboard: Garen/ })).toHaveLength(20);
   expect(screen.queryByRole("button", { name: /Open scoreboard: Ahri/ })).toBeNull();
