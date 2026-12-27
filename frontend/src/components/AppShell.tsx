@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useMatch } from "react-router-dom";
 import { CloseIcon, MenuIcon } from "./Icons";
 import { useI18n } from "../i18n/I18nProvider";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { language, setLanguage, t } = useI18n();
+  const championDetail = useMatch("/champions/:championId");
   const navigation = [
     { to: "/", label: t("nav.search"), end: true },
     { to: "/champions", label: t("nav.champions"), end: false },
@@ -91,23 +92,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main>{children}</main>
 
-      <footer className="site-footer">
-        <div>
-          <span className="utility-label">{t("footer.eyebrow")}</span>
-          <p>{t("footer.summary")}</p>
-          <div className="footer-links">
-            <NavLink to="/compare">{t("footer.compare")}</NavLink>
-            <a
-              href="https://github.com/kevin0018/wikiLoL"
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("footer.source")}
-            </a>
+      {!championDetail && (
+        <footer className="site-footer">
+          <div>
+            <span className="utility-label">{t("footer.eyebrow")}</span>
+            <p>{t("footer.summary")}</p>
+            <div className="footer-links">
+              <NavLink to="/compare">{t("footer.compare")}</NavLink>
+              <a
+                href="https://github.com/kevin0018/wikiLoL"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("footer.source")}
+              </a>
+            </div>
           </div>
-        </div>
-        <p>{t("footer.legal")}</p>
-      </footer>
+          <p>{t("footer.legal")}</p>
+        </footer>
+      )}
     </div>
   );
 }

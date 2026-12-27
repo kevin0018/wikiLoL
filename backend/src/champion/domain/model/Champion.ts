@@ -19,6 +19,8 @@ export interface ChampionSkin {
   num: number;
   name: string;
   imageUrl: string;
+  viewerImageUrl?: string;
+  description?: string;
 }
 
 export interface ChampionDetail extends ChampionSummary {

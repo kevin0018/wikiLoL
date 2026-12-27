@@ -38,6 +38,8 @@ export const championSkinSchema = z.object({
   num: z.number().int().nonnegative(),
   name: z.string(),
   imageUrl: z.string(),
+  viewerImageUrl: z.string().startsWith("/api/assets/skin/").optional(),
+  description: z.string().trim().min(1).optional(),
 });
 
 export const championSummarySchema = z.object({
@@ -99,8 +101,12 @@ export const mostPlayedChampionSchema = z.object({
   gamesPlayed: z.number().int().nonnegative(),
 });
 
+export const matchPositionSchema = z.enum(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
+export type MatchPosition = z.infer<typeof matchPositionSchema>;
+
 const recentMatchSchema = z.object({
   matchId: z.string(),
+  position: matchPositionSchema.nullish(),
   championName: z.string(),
   championImageUrl: z.string().nullable(),
   win: z.boolean(),

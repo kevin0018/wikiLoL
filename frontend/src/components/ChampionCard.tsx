@@ -25,7 +25,6 @@ export function ChampionCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ delay: Math.min(index, 12) * 0.025, duration: 0.3 }}
-      whileHover={{ y: -5 }}
     >
       <Link
         to={`/champions/${champion.id}`}

@@ -101,3 +101,11 @@ export function DownloadIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function ThumbnailsIcon(props: IconProps) {
+  return (
+    <svg {...defaults} {...props}>
+      <path d="M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140" fill="none">
+  <defs>
+    <!-- Both 60-unit panels share a crown. The top edge of the paper falls at y=28. -->
+    <path id="return" d="M37 3 C53 1 58 13 59 34 L59 42 46 42 Q46 10 34 14Z"/>
+    <path id="silk" d="M51 7 C46 3 39 1 33 4 C15 14 29 54 20 89 Q16 110 7 131 L22 125 30 138 Q38 111 41 91 C46 63 34 9 51 7Z"/>
+    <linearGradient id="lining" x1="0" y1="3" x2="0" y2="33" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b04844"/>
+      <stop offset=".37" stop-color="#5a1624"/>
+      <stop offset="1" stop-color="#220812"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="2" x2="0" y2="138" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#aa4544"/>
+      <stop offset=".045" stop-color="#cf6d58"/>
+      <stop offset=".15" stop-color="#75182b"/>
+      <stop offset=".2" stop-color="#98363b"/>
+      <stop offset=".24" stop-color="#ba514b"/>
+      <stop offset=".42" stop-color="#721d2a"/>
+      <stop offset=".67" stop-color="#92303b"/>
+      <stop offset=".88" stop-color="#ac4142"/>
+      <stop offset="1" stop-color="#701626"/>
+    </linearGradient>
+    <linearGradient id="selvedge" x1="19" y1="88" x2="42" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#260612" stop-opacity=".65"/>
+      <stop offset=".23" stop-color="#fff5c3" stop-opacity=".14"/>
+      <stop offset=".75" stop-color="#4b0d1a" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#20030a" stop-opacity=".6"/>
+    </linearGradient>
+    <pattern id="weave" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <path d="M0 .6H2" stroke="#fdd7a9" stroke-opacity=".18" stroke-width=".7"/>
+      <path d="M.6 0V2" stroke="#230610" stroke-opacity=".12" stroke-width=".8"/>
+    </pattern>
+    <filter id="shadow" x="-40%" y="-20%" width="180%" height="150%">
+      <feGaussianBlur stdDeviation="2.3"/>
+    </filter>
+    <clipPath id="paper"><rect y="28" width="60" height="112"/></clipPath>
+  </defs>
+  <use href="#return" fill="url(#lining)"/>
+  <path d="M44 4 Q57 6 57 38 M46 14 Q48 19 48 38" stroke="#b37c49" opacity=".6"/>
+  <use href="#return" fill="url(#weave)"/>
+  <g transform="translate(60)">
+    <g clip-path="url(#paper)">
+      <use href="#silk" fill="#321708" opacity=".48" transform="translate(2.6 3.2)" filter="url(#shadow)"/>
+      <use href="#silk" fill="#28150e" opacity=".48" transform="translate(.7 1)"/>
+    </g>
+    <use href="#silk" fill="url(#fold)"/>
+    <use href="#silk" fill="url(#selvedge)"/>
+    <path d="M43 3 C14 5 31 51 22 89 Q18 109 10 130 M49 6 C32 7 44 62 39 91 Q36 111 29 135" stroke="#d6a467" stroke-width="1.1" opacity=".84"/>
+    <use href="#silk" fill="url(#weave)"/>
+  </g>
+</svg>

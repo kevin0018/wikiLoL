@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { playerLookupSchema } from "@wikilol/contracts";
 import { motion } from "motion/react";
 import { Link } from "react-router-dom";
 import heroImage from "../assets/images/hero.jpg";
@@ -10,12 +11,13 @@ import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../services/api";
 
 const recentMatchCount = 5;
+const ladderRegion = "EUW";
 
 export function HomePage() {
   const { dataDragonLocale, locale, t } = useI18n();
   const ladder = useQuery({
-    queryKey: ["challenger", "EUW"],
-    queryFn: () => api.challenger("EUW"),
+    queryKey: ["challenger", ladderRegion],
+    queryFn: () => api.challenger(ladderRegion),
     refetchInterval: (query) =>
       query.state.data?.some(
         (player) => !player.gameName || !player.tagLine,
@@ -26,8 +28,8 @@ export function HomePage() {
 
   const rankedPlayers = ladder.data?.map((player) => player.puuid).sort() ?? [];
   const recentPicks = useQuery({
-    queryKey: ["ladder-recent-picks", "EUW", dataDragonLocale, rankedPlayers],
-    queryFn: () => api.challengerPicks(rankedPlayers, "EUW", dataDragonLocale),
+    queryKey: ["ladder-recent-picks", ladderRegion, dataDragonLocale, rankedPlayers],
+    queryFn: () => api.challengerPicks(rankedPlayers, ladderRegion, dataDragonLocale),
     enabled: rankedPlayers.length > 0,
     retry: false,
   });
@@ -102,11 +104,10 @@ export function HomePage() {
             const picks = recentPicks.data?.[player.puuid];
             const games = player.wins + player.losses;
             const winRate = games ? Math.round((player.wins / games) * 100) : null;
-            const hasRiotId = Boolean(player.gameName && player.tagLine);
-            const search = new URLSearchParams({
-              gameName: player.gameName ?? "",
-              tagLine: player.tagLine ?? "",
-              region: "EUW",
+            const lookup = playerLookupSchema.safeParse({
+              gameName: player.gameName,
+              tagLine: player.tagLine,
+              region: ladderRegion,
             });
 
             return (
@@ -119,10 +120,18 @@ export function HomePage() {
                   {player.iconUrl && (
                     <img className="ladder-avatar" src={player.iconUrl} alt="" loading="lazy" />
                   )}
-                  <div className="ladder-identity">
-                    <strong>{hasRiotId ? player.gameName : t("home.ladder.unknownPlayer")}</strong>
-                    {hasRiotId && <small>#{player.tagLine}</small>}
-                  </div>
+                  {lookup.success ? (
+                    <Link
+                      className="ladder-identity ladder-profile"
+                      to={`/account?${new URLSearchParams(lookup.data)}`}
+                      aria-label={t("home.ladder.profileForPlayer", { player: player.riotIdForDisplay })}
+                    >
+                      <strong>{lookup.data.gameName}</strong>
+                      <small>#{lookup.data.tagLine}</small>
+                    </Link>
+                  ) : (
+                    <strong className="ladder-identity">{t("home.ladder.unknownPlayer")}</strong>
+                  )}
                 </div>
                 <div className="ladder-picks">
                   <span className={index === 0 ? "ladder-picks-label" : "sr-only"}>
@@ -141,14 +150,10 @@ export function HomePage() {
                   {winRate === null ? "—" : `${winRate}%`}{" "}
                   <small className="ladder-winrate-label">{t("rank.winRate")}</small>
                 </span>
-                {hasRiotId && (
-                  <Link
-                    className="ladder-profile"
-                    to={`/account?${search.toString()}`}
-                    aria-label={t("home.ladder.profileForPlayer", { player: player.riotIdForDisplay })}
-                  >
+                {lookup.success && (
+                  <span className="ladder-action" aria-hidden="true">
                     <span>{t("home.ladder.profile")}</span> <ArrowIcon />
-                  </Link>
+                  </span>
                 )}
               </li>
             );

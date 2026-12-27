@@ -1,8 +1,137 @@
+import { championDetailSchema } from "@wikilol/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataDragonClient } from "./DataDragonClient.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("skin descriptions", () => {
+  const champion = {
+    id: "Darius", key: "122", name: "Darius", title: "Test champion", tags: ["Fighter"],
+    image: { full: "Darius.png" }, blurb: "Short biography.", lore: "A longer biography.",
+    skins: [
+      { id: "122015", num: 15, name: "Test outfit" },
+      { id: "122000", num: 0, name: "default" },
+      { id: "122001", num: 1, name: "Another outfit" },
+    ],
+  };
+  const metadata = {
+    id: 122, alias: "Darius",
+    skins: [
+      { id: 122000, description: "<p>A longer<br>biography.</p>" },
+      { id: 122001, description: null },
+      { id: 122015, description: "  A <b>red</b> cape<br/> &amp;&nbsp;an axe.  " },
+      { id: 15, name: "Test outfit", description: "Wrong ID." },
+    ],
+  };
+
+  function fixture(data = champion) {
+    const community = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(metadata));
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url, init) => {
+      if (String(url).startsWith("https://raw.communitydragon.org/")) return community(url, init);
+      if (String(url).endsWith("/versions.json")) return Response.json(["16.23.1"]);
+      if (String(url).includes("/5.24.1/")) {
+        return Response.json({ data: { Garen: { lore: "Historia antigua.", skins: [{ num: 1 }] } } });
+      }
+      return Response.json({ data: { [data.id]: data } });
+    }));
+    return { client: new DataDragonClient(), community };
+  }
+
+  it("only offers verified viewer art for the matching champion and skin", async () => {
+    const { client } = fixture({
+      ...champion, id: "Aatrox", key: "266", name: "Aatrox",
+      skins: [{ id: "266000", num: 0, name: "default" }, { id: "266001", num: 1, name: "Justicar Aatrox" }],
+    });
+    const result = championDetailSchema.parse(await client.getChampion("Aatrox", "en_US"));
+    expect(result.skins[0]).toMatchObject({
+      imageUrl: "/api/assets/skin/Aatrox/0.jpg",
+      viewerImageUrl: "/api/assets/skin/Aatrox/0.jpg?variant=viewer",
+    });
+    expect(result.skins[1]).not.toHaveProperty("viewerImageUrl");
+  });
+
+  it("keeps exact skin text separate from the biography, even when both sources agree", async () => {
+    const { client, community } = fixture();
+    const result = championDetailSchema.parse(await client.getChampion("Darius", "en_US"));
+    expect(community).toHaveBeenCalledExactlyOnceWith(
+      "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champions/122.json",
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(result.lore).toBe("A longer biography.");
+    expect(result.skins).toEqual([
+      { num: 0, name: "Original skin", imageUrl: "/api/assets/skin/Darius/0.jpg", description: result.lore },
+      { num: 1, name: "Another outfit", imageUrl: "/api/assets/skin/Darius/1.jpg" },
+      { num: 15, name: "Test outfit", imageUrl: "/api/assets/skin/Darius/15.jpg", description: "A red cape & an axe." },
+    ]);
+  });
+
+  it("keeps the Classic gallery and only attaches text from the matching Classic skin", async () => {
+    const { client, community } = fixture({
+      ...champion, id: "Jade_Garen", key: "60086", name: "Garen", lore: "- Habilidad distinta.",
+      skins: [
+        { id: "60086001", num: 1, name: "Aspecto de prueba" },
+        { id: "60086301", num: 301, name: "Garen clásico" },
+        { id: "60086015", num: 15, name: "Aspecto moderno" },
+      ],
+    });
+    community.mockResolvedValueOnce(Response.json({
+      id: 60086, alias: "Jade_Garen", skins: [
+        { id: 60086301, description: "El escudo olvidado." },
+        { id: 60086001, description: null },
+        { id: 86001, name: "Aspecto de prueba", description: "Texto de otra época." },
+      ],
+    }));
+    const result = await client.getChampion("Jade_Garen", "es_ES");
+    expect(community).toHaveBeenCalledExactlyOnceWith(
+      "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/es_es/v1/champions/60086.json",
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(result.lore).toBe("Historia antigua.");
+    expect(result.classicNotes).toEqual(["Habilidad distinta."]);
+    expect(result.skins.map(({ num, description }) => [num, description])).toEqual([
+      [301, "El escudo olvidado."], [1, undefined],
+    ]);
+  });
+
+  it("shares in-flight and resolved metadata per locale and patch", async () => {
+    const { client, community } = fixture();
+    await Promise.all([client.getChampion("Darius"), client.getChampion("Darius")]);
+    await client.getChampion("Darius");
+    expect(community).toHaveBeenCalledTimes(1);
+    await client.getChampion("Darius", "en_US");
+    expect(community).toHaveBeenCalledTimes(2);
+    vi.spyOn(client, "getCurrentPatch").mockResolvedValue("16.24.1");
+    await client.getChampion("Darius", "en_US");
+    expect(community).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    { key: "../122", skin: "122015" },
+    { key: "122", skin: "122015x" },
+    { key: "9007199254740992", skin: "122015" },
+  ])("skips invalid IDs ($key / $skin)", async ({ key, skin }) => {
+    const { client, community } = fixture({ ...champion, key, skins: [{ ...champion.skins[0]!, id: skin }] });
+    const result = await client.getChampion("Darius");
+    expect(community).not.toHaveBeenCalled();
+    expect(result.skins[0]).not.toHaveProperty("description");
+  });
+
+  it("serves the detail and allows recovery after a timeout, upstream error or mismatched payload", async () => {
+    const { client, community } = fixture();
+    community
+      .mockRejectedValueOnce(new DOMException("Timeout", "TimeoutError"))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ...metadata, id: 86 }))
+      .mockResolvedValueOnce(Response.json({ id: 122, skins: [{ id: "122015", description: "Malformed" }] }));
+    for (let i = 0; i < 4; i++) {
+      const result = await client.getChampion("Darius");
+      expect(result.skins[2]).toEqual({ num: 15, name: "Test outfit", imageUrl: "/api/assets/skin/Darius/15.jpg" });
+    }
+    expect((await client.getChampion("Darius")).skins[2]?.description).toBe("A red cape & an axe.");
+  });
 });
 
 describe("DataDragonClient", () => {

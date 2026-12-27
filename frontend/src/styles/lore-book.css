@@ -1,0 +1,882 @@
+.lore-book-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-md);
+  color: var(--bone);
+  font: 400 1.2rem/1.2 var(--display);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lore-book-mini {
+  position: relative;
+  flex: none;
+  width: 2.85rem;
+  aspect-ratio: 0.7;
+  box-shadow: 1px 1px #dcc091, 2px 2px #8c7655, 3px 3px #15353a, 4px 6px 6px #0008;
+  transform: rotate(-5deg);
+}
+
+.lore-book-trigger .utility-label {
+  display: block;
+  margin-top: 0.4rem;
+}
+
+.lore-book-trigger:hover { color: var(--gold-pale); }
+
+.lore-book-trigger > svg {
+  width: 1.25rem;
+  flex: none;
+  margin-left: auto;
+  color: var(--gold-pale);
+}
+
+html:has(.lore-book[open]),
+body:has(.lore-book[open]) {
+  overflow: hidden;
+}
+
+.lore-book {
+  --book-paper: #f0e4ca;
+  --book-open-time: 620ms;
+  --book-ink: #30251f;
+  --book-rubric: #82382d;
+  --book-display: #16393b;
+  --book-gold: #dfbd80;
+  --book-serif: "Crimson Pro", "Iowan Old Style", Georgia, serif;
+  --book-spread-size: 2;
+  --book-height: min(42rem, 100dvh - 8.5rem);
+  --cover-height: var(--book-height);
+  --cover-width: calc(var(--cover-height) * 0.71);
+  position: fixed;
+  inset: 0;
+  width: min(65rem, 100% - 4.5rem);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--book-ink);
+}
+
+.lore-book::backdrop {
+  background: radial-gradient(ellipse at 48% 39%, #13282bc9, #060c11ef 72%, #04080cf7);
+  backdrop-filter: blur(13px);
+}
+
+.lore-book-frame {
+  position: relative;
+  padding-block: 3.25rem 4.25rem;
+}
+
+.lore-book-stage {
+  --cover-depth: clamp(1.2rem, 5.2vh, 2.8rem);
+  --cover-radius: 0.35rem 0.28rem 0.35rem 0.35rem;
+  --cover-pose: rotateX(10deg) rotateY(-16deg);
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  height: var(--book-height);
+  perspective: 4500px;
+}
+
+:where(.lore-book-frame.is-closed, .lore-book-frame.is-moving-board) .lore-book-stage {
+  perspective: 9000px;
+}
+
+.lore-book-cover {
+  position: relative;
+  place-self: center;
+  width: var(--cover-width);
+  height: var(--cover-height);
+  padding: 0;
+  transform: var(--cover-pose);
+  transform-style: preserve-3d;
+  cursor: pointer;
+}
+
+.lore-book-frame.is-closed .lore-book-stage::before {
+  position: absolute;
+  inset: auto auto calc((100% - var(--cover-height)) / 2 - 1rem) 50%;
+  width: var(--cover-width);
+  height: 15%;
+  border-radius: 50%;
+  background: #000c;
+  filter: blur(21px);
+  transform: translateX(-49%) rotate(-3deg);
+  content: "";
+  pointer-events: none;
+}
+
+/* The tooling leaves a circular cartouche and a title field for live type. */
+.lore-book-board-face {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  border-radius: var(--cover-radius);
+  background:
+    linear-gradient(90deg, #0009, #5d8a8633 2%, #00181ca1 5%, #0008 5.5%, transparent 6.5%),
+    radial-gradient(ellipse at 20% 5%, #e1cc9624, transparent 53%, #00101245),
+    url("../assets/images/lore-binding.webp") right center / 94% 100% no-repeat,
+    url("/images/book-paper.webp") center / cover, #102d31;
+  background-blend-mode: normal, normal, normal, multiply;
+  box-shadow: inset 1px 1px 1px #f4e3bb38, inset -2px -3px 4px #01090a8c;
+  color: #efc783;
+  text-shadow: 0 1px 1px #010b0d;
+  text-align: center;
+  font-family: var(--display);
+}
+
+/* Let the worn grain show through at the hinges and corners, clear of the tooling. */
+.lore-book .lore-book-board-face::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url("/images/book-vellum.webp") center / 100% 100%;
+  filter: grayscale(1) invert(1) contrast(2.2) sepia(1);
+  mix-blend-mode: screen;
+  opacity: 0.21;
+  mask-image:
+    linear-gradient(90deg, black, transparent 5% 98%, black),
+    linear-gradient(black, transparent 2% 97%, black),
+    radial-gradient(ellipse at center, transparent 65%, black 76%);
+  pointer-events: none;
+  content: "";
+}
+
+.lore-book-monogram {
+  position: absolute;
+  inset: 29.5% auto auto 53%;
+  transform: translate(-50%, -50%);
+  font-size: 20cqi;
+  line-height: 1;
+}
+
+.lore-book-imprint {
+  position: absolute;
+  inset: 56% 6% 20% 12%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2.5cqi;
+  font-size: 11cqi;
+  line-height: 1.04;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.lore-book-imprint .long-name { font-size: 8cqi; }
+
+.lore-book-edition {
+  font-size: 3.1cqi;
+  letter-spacing: 0.25em;
+}
+
+.lore-book-open-label {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  color: var(--book-gold);
+  font: 400 1.25rem/1.2 var(--display);
+}
+
+.lore-book-open-label svg,
+.lore-book-nav svg {
+  width: 1rem;
+  flex: none;
+}
+
+.lore-book-cover:hover .lore-book-open-label { color: #fff1d2; }
+
+.lore-book :focus-visible {
+  outline: 2px solid var(--book-gold);
+  outline-offset: 3px;
+}
+
+.lore-book .lore-book-cover:focus-visible { outline: none; }
+.lore-book .lore-book-spread:focus-visible { outline-offset: 1rem; }
+
+.lore-book-cover:focus-visible .lore-book-board-face {
+  outline: 2px solid var(--book-gold);
+  outline-offset: 5px;
+}
+
+.lore-book-binding {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.lore-book-back-cover,
+.lore-book-edge {
+  position: absolute;
+  display: block;
+}
+
+.lore-book-back-cover {
+  inset: 0 0 0 0.5rem;
+  transform: translateZ(calc(-1 * var(--cover-depth)));
+  border-radius: var(--cover-radius);
+  background: #122c31;
+  box-shadow: inset -2px -2px #1b100b, 0 0.5rem 1.1rem #0007;
+}
+
+.lore-book-edge {
+  --leaf-lines: #8d6c4f50 0 1px, transparent 1px 3px, #ebd7aa41 3px 4px, transparent 4px 6px;
+  background-color: #bda17a;
+}
+
+.lore-book-edge.is-fore-edge {
+  inset: 4px 3px 4px auto;
+  width: var(--cover-depth);
+  transform: rotateY(-90deg);
+  transform-origin: right center;
+  background-image:
+    linear-gradient(0deg, #3e291760, transparent 75%, #ddba873b),
+    linear-gradient(270deg, #321d1394, transparent 27%, transparent 84%, #5c3b28a6),
+    repeating-linear-gradient(90deg, var(--leaf-lines));
+}
+
+.lore-book-edge.is-tail {
+  inset: auto 3px 4px 1px;
+  height: var(--cover-depth);
+  transform: rotateX(90deg);
+  transform-origin: center bottom;
+  background-color: #8e7352;
+  background-image:
+    linear-gradient(90deg, #3f2a1e 0.55rem, #291a1191 1.1rem, transparent 42%, #422b2055),
+    linear-gradient(0deg, #24140dba, transparent 29%, transparent 65%, #3824198a),
+    repeating-linear-gradient(0deg, var(--leaf-lines));
+}
+
+.lore-book-spread {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(var(--book-spread-size), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  touch-action: pan-y pinch-zoom;
+}
+
+.lore-book-stack {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  height: 100%;
+  transform-origin: left center;
+}
+
+.lore-book-stack::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px 0 -0.55rem -0.38rem;
+  background:
+    linear-gradient(90deg, #70502b33, transparent 7%, transparent 80%, #492c1bba),
+    repeating-linear-gradient(90deg, #b29970, #e1cc9f 1px, #d4bd96 2px) left top / 0.38rem calc(100% - 0.55rem) no-repeat,
+    repeating-linear-gradient(0deg, #9f865f 0 1px, #d6bd92 1px 2px, #ebd7b1 2px 3px);
+  border-radius: 0.3rem 0 10% 0.3rem / 0.3rem 0 0.75rem 0.45rem;
+  box-shadow: -2px 1px #8b7050, -5px 3px #183236, -6px 5px #0a161c, 0 1.5rem 2.4rem #000b;
+  content: "";
+  pointer-events: none;
+}
+
+.lore-book-stack.is-right::before {
+  inset-inline: 0 -0.38rem;
+  transform: scaleX(-1);
+}
+
+.lore-book-stack > .lore-book-page,
+.lore-book-board-lining > .lore-book-page,
+.lore-book-resting {
+  overflow: hidden;
+  border-radius: 0.2rem 12% 9% 0.2rem / 0.2rem 0.55rem 0.55rem 0.2rem;
+}
+
+.lore-book-stack.is-right > .lore-book-page,
+.lore-book-resting.is-right {
+  border-radius: 12% 0.2rem 0.2rem 9% / 0.55rem 0.2rem 0.2rem 0.55rem;
+}
+
+.lore-book-page {
+  --page-gutter: to left;
+  --paper-orientation: 1;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) clamp(2rem, 6.5vh, 3.75rem);
+  padding: clamp(1.35rem, 5.2vh, 3.3rem) clamp(2rem, 4vw, 3.7rem) 0.45rem;
+  background: var(--book-paper);
+}
+
+.lore-book-page::before,
+.lore-book-page::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+}
+
+.lore-book-page::before {
+  background: url("/images/book-vellum.webp") center / 100% 100%;
+  opacity: 0.55;
+  mask-image:
+    linear-gradient(90deg, black, #0008 11% 89%, black),
+    linear-gradient(black, transparent 9% 91%, black);
+  transform: scale(var(--paper-orientation));
+}
+
+.lore-book-page::after {
+  background: linear-gradient(var(--page-gutter),
+    #38201380, #55371b45 1.6%, #58371918 5%, #fffae52b 12%, transparent 25%,
+    transparent 86%, #46271016 98%, #45230f2e);
+  box-shadow: inset 0 0 0.6rem #79512433, inset 0 0 0 1px #64462540;
+}
+
+.lore-book-stack.is-right > .lore-book-page,
+:where(.lore-book-leaf:not(.is-back) .lore-book-leaf-face:not(.is-back)) .lore-book-page,
+:where(.lore-book-leaf.is-back .lore-book-leaf-face.is-back) .lore-book-page,
+.lore-book-resting.is-right .lore-book-page {
+  --page-gutter: to right;
+  --paper-orientation: -1;
+}
+
+.lore-book-probe {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--book-spread-size));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lore-book-copy {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.lore-book-page-title {
+  margin: 0 0 clamp(0.65rem, 2.3vh, 1.5rem);
+  color: var(--book-display);
+  font: 400 clamp(2rem, 3.55vw, 3rem)/1.07 var(--display);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.lore-book-page-title em {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--book-rubric);
+  font: italic 400 clamp(1.12rem, 1.7vw, 1.4rem)/1.12 var(--book-serif);
+}
+
+.lore-book-mark {
+  display: block;
+  width: 7.5rem;
+  margin: 0.75rem auto 0;
+  color: #96652c;
+}
+
+.lore-book-print {
+  flex: 1;
+  min-height: 3em;
+  overflow: hidden;
+  color: var(--book-ink);
+  font: 400 clamp(1.125rem, min(1.82vw, 2.7vh), 1.32rem)/1.4 var(--book-serif);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.lore-book-page-title:not([hidden]) + .lore-book-print::first-letter {
+  float: left;
+  margin: 0.04em 0.08em 0 0;
+  color: var(--book-rubric);
+  font: 400 3.18em/0.8 var(--display);
+}
+
+.lore-book-folio {
+  display: flex;
+  place-self: center;
+  align-items: center;
+  gap: 0.85rem;
+  color: #604423;
+  font: 400 1rem/1 var(--display);
+}
+
+.lore-book-folio::before,
+.lore-book-folio::after {
+  width: 0.27rem;
+  height: 0.27rem;
+  background: #96652c;
+  transform: rotate(45deg);
+  content: "";
+}
+
+.lore-book-plate {
+  display: flex;
+  min-height: 0;
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+
+.lore-book-plate img {
+  min-height: 0;
+  max-width: 100%;
+  max-height: calc(100% - 5rem);
+  object-fit: contain;
+  outline: 1px solid #91682caa;
+  outline-offset: 5px;
+  filter: saturate(0.77) sepia(0.1);
+  mix-blend-mode: multiply;
+}
+
+.lore-book-plate figcaption {
+  color: var(--book-display);
+  text-align: center;
+  font: 400 1.25rem/1.2 var(--display);
+  letter-spacing: 0.06em;
+}
+
+.lore-book-plate .lore-book-mark {
+  margin: 1.5rem auto 0.5rem;
+}
+
+.lore-book-endpaper {
+  place-self: center;
+  text-align: center;
+  color: #87532242;
+  font: 400 7rem/1 var(--display);
+}
+
+.lore-book-endpaper .lore-book-mark { color: currentColor; }
+
+/* Keep the two halves in the stage's stacking context so the pages occlude the return. */
+.lore-book-ribbon {
+  --ribbon-drop: clamp(4.5rem, 12vh, 7rem);
+  position: absolute;
+  inset-block-start: calc(-0.25 * var(--ribbon-drop));
+  inset-inline-end: 50%;
+  height: calc(1.25 * var(--ribbon-drop));
+  aspect-ratio: 60 / 140;
+  pointer-events: none;
+}
+
+.lore-book-ribbon::before,
+.lore-book-ribbon::after {
+  position: absolute;
+  inset: 0;
+  background: url("../assets/images/lore-ribbon.svg") left / 200% 100% no-repeat;
+  content: "";
+}
+
+.lore-book-ribbon::after {
+  z-index: 1;
+  background-position: right;
+}
+
+.lore-book-resting {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 50%;
+  pointer-events: none;
+}
+
+.lore-book-resting.is-right { inset-inline: auto 0; }
+
+/* Slice the moving leaf so the curl can travel across the printed surface. */
+.lore-book-leaf {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 0 auto;
+  width: calc(100% / var(--book-spread-size));
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.lore-book-leaf::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #281709, transparent);
+  opacity: var(--cast-shadow, 0);
+  content: "";
+}
+
+.lore-book-leaf.is-back::before { transform: scaleX(-1); }
+
+.lore-book-leaf.is-back {
+  inset-inline: 0 auto;
+}
+
+.lore-book-leaf-section {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--leaf-section-width);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+
+.lore-book-leaf.is-back .lore-book-leaf-section {
+  inset-inline: auto 0;
+  transform-origin: right center;
+}
+
+.lore-book-leaf-face {
+  position: absolute;
+  inset: 0 -0.8px 0 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+.lore-book-leaf-face.is-back {
+  transform: rotateY(180deg);
+}
+
+.lore-book-leaf-face::after {
+  position: absolute;
+  inset: 0;
+  background: #4b281a;
+  opacity: var(--leaf-shade, 0);
+  content: "";
+}
+
+.lore-book-leaf-page {
+  position: absolute;
+  top: 0;
+  width: var(--leaf-width);
+  height: 100%;
+}
+
+.lore-book-board {
+  position: absolute;
+  z-index: 3;
+  inset: 0 auto 0 50%;
+  width: var(--cover-width);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  animation: lore-board var(--book-open-time) linear both;
+}
+
+.lore-book-board-face,
+.lore-book-board-lining {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.lore-book-board .lore-book-binding > span {
+  animation: lore-binding-release var(--book-open-time) linear both;
+}
+
+.lore-book-board-lining {
+  transform: rotateY(180deg);
+}
+
+.lore-book-board-lining:empty {
+  border: 0.35rem solid #102d31;
+  border-radius: 0.8rem 0.2rem 0.2rem 0.8rem;
+  background:
+    linear-gradient(270deg, #24140e94, transparent 70%),
+    url("/images/book-paper.webp") center / cover, var(--book-paper);
+  background-blend-mode: normal, multiply;
+  box-shadow: inset 0 0 0 1px #4624198c, inset 0 0 2rem #2c150d7a;
+}
+
+.lore-book-frame.is-moving-board .lore-book-stack:first-child > .lore-book-page {
+  visibility: hidden;
+}
+
+.lore-book-frame.is-moving-board .lore-book-stack:first-child::before {
+  animation: lore-left-stack var(--book-open-time) linear both;
+}
+
+.lore-book-frame.is-moving-board .lore-book-spread .lore-book-stack.is-right {
+  visibility: hidden;
+}
+
+.lore-book-stack.is-moving {
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 50%;
+  width: var(--cover-width);
+  pointer-events: none;
+  animation: lore-open-stack var(--book-open-time) linear both;
+}
+
+.lore-book-stack.is-moving
+  :is(.lore-book-copy, .lore-book-folio, .lore-book-plate) {
+  animation: lore-covered-ink var(--book-open-time) linear both;
+}
+
+.lore-book-frame.is-moving-board .lore-book-nav {
+  animation: lore-reveal-controls var(--book-open-time) linear both;
+}
+
+.lore-book-frame.is-closing :is(.lore-book-board, .lore-book-binding > span, .lore-book-spread, .lore-book-nav),
+.lore-book-frame.is-closing .lore-book-stack:first-child::before,
+.lore-book-frame.is-closing .lore-book-stack.is-moving,
+.lore-book-frame.is-closing .lore-book-stack.is-moving
+  :is(.lore-book-copy, .lore-book-folio, .lore-book-plate) {
+  animation-direction: reverse;
+}
+
+@keyframes lore-board {
+  0% {
+    width: var(--cover-width);
+    transform: translateX(-50%) var(--cover-pose);
+    transform-origin: center;
+    animation-timing-function: ease-in;
+  }
+  16% {
+    width: var(--cover-width);
+    transform: translateX(-37%) var(--cover-pose);
+    transform-origin: left center;
+  }
+  34% {
+    width: 50%;
+    transform: translateX(0) rotateX(0deg) rotateY(-62deg);
+    animation-timing-function: cubic-bezier(0.26, 0.52, 0.32, 1);
+  }
+  100% { width: 50%; transform: translateX(0) rotateX(0deg) rotateY(-180deg); }
+}
+
+@keyframes lore-binding-release {
+  0% { opacity: 1; }
+  20%, 100% { opacity: 0; }
+}
+
+@keyframes lore-open-stack {
+  0% {
+    width: var(--cover-width);
+    transform: translateX(-50%) var(--cover-pose) translateZ(-5px) scale(0.98, 0.94);
+    transform-origin: center;
+    animation-timing-function: ease-in;
+  }
+  16% {
+    width: var(--cover-width);
+    transform: translateX(-37%) var(--cover-pose) translateZ(-5px) scale(0.98, 0.94);
+    transform-origin: left center;
+  }
+  34%, 100% {
+    width: 50%;
+    transform: translateX(0) rotateX(0deg) rotateY(0deg) translateZ(0) scale(1);
+  }
+}
+
+@keyframes lore-covered-ink {
+  0%, 18% { visibility: hidden; }
+  19%, 100% { visibility: visible; }
+}
+
+@keyframes lore-left-stack {
+  0%, 75% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes lore-reveal-controls {
+  0%, 60% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.lore-book-nav {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.lore-book-nav button,
+.lore-book-close {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding-inline: 0.35rem;
+  color: #edd4a1;
+  font: 600 0.875rem/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.lore-book-nav button:first-child { justify-self: start; }
+.lore-book-nav button:first-child svg { transform: rotate(180deg); }
+.lore-book-nav button:last-child { justify-self: end; }
+
+.lore-book-nav button:hover:not([aria-disabled="true"]),
+.lore-book-close:hover {
+  color: #fff0d6;
+  text-decoration: underline;
+  text-underline-offset: 0.35rem;
+}
+
+.lore-book-nav span {
+  color: #eed9b7;
+  font: 400 1rem/1.2 var(--display);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lore-book-nav button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lore-book-close {
+  position: absolute;
+  inset: 0 0 auto auto;
+  color: #e2d4b8;
+  font-size: 0.8125rem;
+}
+
+.lore-book-close svg { width: 1.25rem; }
+
+@media (max-width: 760px) {
+  .lore-book {
+    --book-spread-size: 1;
+    --cover-height: min(var(--book-height), calc((100vw - 3.75rem) / 0.71), 40rem);
+    width: min(30rem, 100% - 2.75rem);
+  }
+
+  .lore-book-stage {
+    --cover-pose: rotateX(7deg) rotateY(-12deg);
+  }
+
+  .lore-book-board {
+    animation-name: lore-board-single;
+    height: var(--cover-height);
+    margin-block: auto;
+  }
+
+  .lore-book .lore-book-edition {
+    font-size: clamp(0.7rem, 3.1cqi, 0.93rem);
+    letter-spacing: 0.17em;
+  }
+
+  .lore-book-ribbon {
+    --ribbon-drop: clamp(3.25rem, 17vw, 4.5rem);
+    inset-inline: 0 auto;
+  }
+
+  .lore-book-ribbon::before,
+  .lore-book-ribbon::after {
+    transform: scaleX(-1);
+  }
+
+  .lore-book-stack::before {
+    inset-inline: -0.25rem 0;
+    border-radius: 0.3rem;
+    box-shadow: -2px 1px #8b7050, -4px 3px #183236, 1px 5px #0a161c, 0 1.5rem 2.4rem #000b;
+  }
+
+  .lore-book-stack > .lore-book-page { border-radius: 0.2rem; }
+
+  .lore-book-page {
+    padding-inline: clamp(1.25rem, 7vw, 2.5rem);
+    padding-top: clamp(1.4rem, 4vh, 2.5rem);
+  }
+
+  .lore-book-leaf .lore-book-leaf-face .lore-book-page,
+  .lore-book-stack > .lore-book-page {
+    --page-gutter: to right;
+    --paper-orientation: -1;
+  }
+
+  .lore-book-nav button { font-size: 0.8125rem; }
+
+  .lore-book-frame.is-moving-board .lore-book-spread {
+    animation: lore-reveal-single var(--book-open-time) linear both;
+  }
+
+  .lore-book-frame.is-moving-board .lore-book-stack:first-child::before {
+    animation: none;
+  }
+
+  .lore-book-frame.is-moving-board .lore-book-stack:first-child > .lore-book-page {
+    visibility: visible;
+  }
+
+  .lore-book-frame.is-moving-board.is-closing .lore-book-spread {
+    animation-direction: reverse;
+  }
+
+  @keyframes lore-board-single {
+    0% { z-index: 3; transform: translateX(-50%) var(--cover-pose); transform-origin: center; }
+    30% { transform: translateX(-58%) rotateY(-30deg); transform-origin: left center; }
+    46% { z-index: 3; }
+    64% { z-index: 0; }
+    74%, 100% { z-index: 0; transform: translateX(-108%) rotateY(-112deg) scaleY(0.84); }
+  }
+
+  @keyframes lore-reveal-single {
+    0%, 33% { opacity: 0; }
+    62%, 100% { opacity: 1; }
+  }
+}
+
+@media (max-height: 660px) {
+  .lore-book-page { padding-top: 1.1rem; }
+  .lore-book-page-title { font-size: 2rem; }
+  .lore-book-ribbon { --ribbon-drop: min(3.25rem, 12vh); }
+  .lore-book-page-title .lore-book-mark { margin-top: 0.38rem; }
+  .lore-book-print { line-height: 1.35; }
+}
+
+@media (max-height: 480px) {
+  .lore-book {
+    --book-height: max(12rem, 100dvh - 7.5rem);
+    max-height: 100dvh;
+    overflow: auto;
+  }
+
+  .lore-book-frame { padding: 3rem 0.875rem 4rem; }
+  .lore-book .lore-book-spread:focus-visible { outline-offset: 0.75rem; }
+  .lore-book-page {
+    grid-template-rows: minmax(0, 1fr) 1.6rem;
+    padding-block: 0.7rem 0.2rem;
+  }
+
+  .lore-book-page-title {
+    font-size: 1.45rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .lore-book .lore-book-edition { font-size: min(0.7rem, 5.4cqi); }
+  .lore-book-page-title em { font-size: 1rem; }
+  .lore-book-mark { display: none; }
+  .lore-book-print { font-size: 1.0625rem; }
+  .lore-book-plate img { max-height: calc(100% - 2.5rem); }
+  .lore-book-plate figcaption { margin-top: 0.8rem; font-size: 1rem; }
+  .lore-book-nav button { padding-inline: 0.2rem; }
+  .lore-book-open-label { margin-top: 0.5rem; font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lore-book[open] {
+    animation: lore-book-open 280ms var(--ease-out);
+  }
+}
+
+@keyframes lore-book-open {
+  from { opacity: 0; transform: translateY(0.45rem) scale(0.985); }
+}

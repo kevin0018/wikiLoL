@@ -18,6 +18,13 @@ campeones de League of Legends.
 - Consultar el historial de 20 en 20, con objetos, farm, participación en bajas
   y multibajas. Al abrir una partida se muestra el marcador de los dos equipos
   con el daño, el oro y el farm de cada jugador.
+- Comparar hasta 20 partidas recientes de todas las colas. El KDA usa los
+  totales, los CS/min se calculan sobre los minutos con farm conocido y la
+  participación en bajas promedia los porcentajes disponibles. La tendencia
+  mide en puntos porcentuales el cambio en la tasa de victoria entre dos
+  bloques de igual tamaño, con al menos tres partidas por bloque. Los campeones
+  se ordenan por victorias y luego por menos derrotas. Las partidas sin rol
+  asignado se muestran aparte.
 - Comparar dos jugadores —incluso de regiones distintas— mediante una URL
   compartible.
 - Recorrer los catálogos actual y LoL Classic, filtrarlos por rol y explorar
@@ -193,6 +200,16 @@ recurre al archivo oficial 5.24.1 cuando Classic sirve el arte actual.
 Las rutas de cuenta y liga comparten un límite de 30 peticiones por IP y minuto
 en cada instancia del backend. Si Riot devuelve `429`, la instancia pausa
 las llamadas a ese host durante el tiempo indicado en `Retry-After`.
+
+La CDN de Vercel puede reutilizar respuestas completas de perfiles y clasificación
+durante 60 segundos y servirlas otros 60 mientras las revalida. Cada instancia
+agrupa peticiones idénticas a Riot y guarda hasta 512 respuestas validadas.
+Todas las rutas comparten un máximo de 18 llamadas por segundo y 95 cada dos
+minutos en ventanas móviles. Las ráfagas esperan hasta 2,5 segundos por llamada.
+Para esperas mayores, la API devuelve `429` con `Retry-After` y la interfaz evita
+reintentos automáticos. Los contadores de Riot permiten pausar un host al llegar
+al 95 % de uso. Varias instancias pueden enviar solicitudes antes de recibir esos
+contadores, por lo que el límite global entre instancias no está garantizado.
 
 ## Aviso legal
 
