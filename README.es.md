@@ -18,6 +18,13 @@ campeones de League of Legends.
 - Consultar el historial de 20 en 20, con objetos, farm, participación en bajas
   y multibajas. Al abrir una partida se muestra el marcador de los dos equipos
   con el daño, el oro y el farm de cada jugador.
+- Comparar hasta 20 partidas recientes de todas las colas. El KDA usa los
+  totales, los CS/min se calculan sobre los minutos con farm conocido y la
+  participación en bajas promedia los porcentajes disponibles. La tendencia
+  mide en puntos porcentuales el cambio en la tasa de victoria entre dos
+  bloques de igual tamaño, con al menos tres partidas por bloque. Los campeones
+  se ordenan por victorias y luego por menos derrotas. Las partidas sin rol
+  asignado se muestran aparte.
 - Comparar dos jugadores —incluso de regiones distintas— mediante una URL
   compartible.
 - Recorrer los catálogos actual y LoL Classic, filtrarlos por rol y explorar

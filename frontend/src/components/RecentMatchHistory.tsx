@@ -32,6 +32,7 @@ export function RecentMatchHistory({
   tagLine,
   loading,
   error,
+  retryAfter,
   retry,
 }: {
   matches: RecentMatch[];
@@ -42,6 +43,7 @@ export function RecentMatchHistory({
   tagLine: string;
   loading: boolean;
   error: boolean;
+  retryAfter?: number;
   retry: () => void;
 }) {
   const { dataDragonLocale, locale, t } = useI18n();
@@ -88,8 +90,6 @@ export function RecentMatchHistory({
 
   const [selectedMatch, setSelectedMatch] = useState<RecentMatch | null>(null);
   const selectedTrigger = useRef<HTMLButtonElement>(null);
-  const wins = matches.filter((match) => match.win).length;
-  const winRate = matches.length ? Math.round((wins / matches.length) * 100) : 0;
   const number = new Intl.NumberFormat(locale);
   const perMinute = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
@@ -98,52 +98,39 @@ export function RecentMatchHistory({
     <section className="profile-history" aria-labelledby="recent-match-title">
       <header className="match-feed-header">
         <h2 id="recent-match-title" ref={titleRef} tabIndex={-1}>{t("account.recentMatches")}</h2>
-        {!loading && !error && matches.length > 0 && (
-          <div className="match-overview">
-            <div className="match-overview-rate">
-              <strong>{winRate}%</strong>
-              <span>{t("rank.winRate")}</span>
+        {!loading && !error && (pageIndex > 0 || nextPage !== null) && (
+          <nav className="match-pagination" aria-label={t("account.matchPagination")} aria-busy={moreMatches.isPending}>
+            <span className="match-page-number" role="status">{t("account.matchPage", { page: pageIndex + 1 })}</span>
+            <div className="match-page-actions">
+              <button
+                type="button"
+                disabled={pageIndex === 0 || moreMatches.isPending}
+                onClick={() => {
+                  moreMatches.reset();
+                  showPage(pageIndex - 1);
+                }}
+              >
+                <ChevronIcon />
+                <span>{t("account.previousMatchPage")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!canGoNext || moreMatches.isPending}
+                onClick={showNextPage}
+              >
+                <span>{t(moreMatches.isPending ? "account.loadingMatchPage" : "account.nextMatchPage")}</span>
+                <ChevronIcon />
+              </button>
             </div>
-            <div className="match-overview-record">
-              <p>{t("account.matchRecord", { count: matches.length, wins, losses: matches.length - wins })}</p>
-              <div className="match-form-chart" aria-hidden="true">
-                {matches.map((match) => (
-                  <span className={match.win ? "is-win" : "is-loss"} key={match.matchId} />
-                ))}
-              </div>
-            </div>
-          </div>
+            {moreMatches.isError && <p role="alert">{t("account.moreMatchesError")}</p>}
+          </nav>
         )}
       </header>
-      {!loading && !error && (pageIndex > 0 || nextPage !== null) && (
-        <nav className="match-pagination" aria-label={t("account.matchPagination")} aria-busy={moreMatches.isPending}>
-          <span className="match-page-number" role="status">{t("account.matchPage", { page: pageIndex + 1 })}</span>
-          <div className="match-page-actions">
-            <button
-              type="button"
-              disabled={pageIndex === 0 || moreMatches.isPending}
-              onClick={() => {
-                moreMatches.reset();
-                showPage(pageIndex - 1);
-              }}
-            >
-              <ChevronIcon />
-              {t("account.previousMatchPage")}
-            </button>
-            <button
-              type="button"
-              disabled={!canGoNext || moreMatches.isPending}
-              onClick={showNextPage}
-            >
-              {t(moreMatches.isPending ? "account.loadingMatchPage" : "account.nextMatchPage")}
-              <ChevronIcon />
-            </button>
-          </div>
-          {moreMatches.isError && <p role="alert">{t("account.moreMatchesError")}</p>}
-        </nav>
-      )}
       {error ? (
-        <ErrorState retry={retry} />
+        <ErrorState
+          {...(!retryAfter && { retry })}
+          message={retryAfter ? t("performance.limited", { seconds: retryAfter }) : t("common.error.message")}
+        />
       ) : loading ? (
         <div className="match-strip" role="status">
           <span className="sr-only">{t("account.loadingMatches")}</span>

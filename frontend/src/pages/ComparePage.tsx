@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowIcon } from "../components/Icons";
 import { PageTransition } from "../components/PageTransition";
+import { DossierForm } from "../components/RecentPerformance";
 import { RegionSelect } from "../components/RegionSelect";
 import { ErrorState, LoadingState } from "../components/States";
 import {
@@ -244,7 +245,10 @@ function PlayerDossier({
   });
 
   return (
-    <article className={`comparison-dossier is-${side}`}>
+    <article
+      className={`comparison-dossier is-${side}`}
+      aria-label={`${profile.data.gameName}#${profile.data.tagLine} · ${profile.data.region}`}
+    >
       <header className="dossier-identity">
         {splashUrl && (
           <img
@@ -286,16 +290,17 @@ function PlayerDossier({
           <dd>{primaryRank ? `${primaryRank.leaguePoints.toLocaleString(locale)} LP` : "—"}</dd>
         </div>
         <div>
-          <dt>{t("rank.winRate")}</dt>
+          <dt>{t("performance.seasonRate")}</dt>
           <dd>{primaryRank && games > 0 ? `${winRate}%` : "—"}</dd>
           {primaryRank && games > 0 && (
             <dd className="dossier-games">
-              <meter aria-hidden="true" min={0} max={100} value={winRate} />
-              {games.toLocaleString(locale)} {t("common.games")}
+              {games.toLocaleString(locale)} {t(games === 1 ? "performance.game" : "common.games")}
             </dd>
           )}
         </div>
       </dl>
+
+      <DossierForm profile={profile.data} />
 
       <section className="dossier-mastery">
         <h3>{t("compare.topMasteries")}</h3>
