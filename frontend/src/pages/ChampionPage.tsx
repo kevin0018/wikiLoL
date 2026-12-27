@@ -50,7 +50,9 @@ export function ChampionPage() {
   }
 
   const data = champion.data;
-  const classic = data.classicNotes !== undefined;
+  const classic = championId.startsWith("Jade_") && data.id === championId;
+  const era = t(classic ? "champions.classic" : "champions.current");
+  const biography = storyText(data.lore);
   return (
     <PageTransition className="champion-page">
       <div className="champion-context">
@@ -64,12 +66,22 @@ export function ChampionPage() {
             }
           }}
         >
-          <ArrowIcon /> {t("champion.back")}
+          <ArrowIcon /> <span>{t("champion.back")}</span>
         </Link>
-        <span className="champion-era">{t(classic ? "champions.classic" : "champions.current")}</span>
+        <span className="champion-era">{era}</span>
+        {classic && biography && (
+          <ChampionLoreBook
+            key={data.id}
+            name={data.name}
+            epithet={data.title}
+            era={era}
+            lore={biography}
+            illustrationUrl={data.skins[0]?.imageUrl ?? data.imageUrl}
+          />
+        )}
       </div>
 
-      <ChampionContent key={data.id} data={data} />
+      <ChampionContent key={data.id} data={data} biography={biography} />
     </PageTransition>
   );
 }
@@ -89,19 +101,11 @@ function comparableStory(text: string) {
   return text.replace(/\s+/g, " ").trim();
 }
 
-function ChampionContent({ data }: { data: ChampionDetail }) {
+function ChampionContent({ data, biography }: { data: ChampionDetail; biography: string }) {
   const { t } = useI18n();
   const [displayedUrl, setDisplayedUrl] = useState<string>();
   const displayed = data.skins.find((skin) => skin.imageUrl === displayedUrl);
   const skin = displayed ?? data.skins[0];
-  const biography = storyText(data.lore);
-  const description = storyText(skin?.description ?? "");
-  const specific = description && comparableStory(description) !== comparableStory(biography);
-  const text = skin && (specific ? description : biography);
-  const shown = comparableStory(text ?? "");
-  const hasSeparateStory = Boolean(biography && (!skin || specific));
-  const notes = (data.classicNotes ?? []).map(storyText).filter((note) => comparableStory(note) !== shown);
-  const showNotes = notes.length > 0 && comparableStory(notes.join(" ")) !== shown;
   const heading = (
     <header className="champion-heading">
       <p className="eyebrow">
@@ -112,50 +116,52 @@ function ChampionContent({ data }: { data: ChampionDetail }) {
     </header>
   );
 
+  if (skin) {
+    const description = storyText(skin.description ?? "");
+    const specific = description && comparableStory(description) !== comparableStory(biography);
+    const text = specific ? description : biography;
+    return (
+      <SkinGallery
+        championId={data.id}
+        championName={data.name}
+        skins={data.skins}
+        displayed={displayed}
+        onDisplay={setDisplayedUrl}
+      >
+        {heading}
+        {text && (
+          <div className="skin-description" key={skin.imageUrl}>
+            {!specific && <span className="utility-label">{t("champion.archiveLore")}</span>}
+            <p>{text}</p>
+          </div>
+        )}
+      </SkinGallery>
+    );
+  }
+
+  const story = comparableStory(biography);
+  const notes = (data.classicNotes ?? []).map(storyText).filter((note) => note && comparableStory(note) !== story);
+  const showNotes = notes.length > 0 && comparableStory(notes.join(" ")) !== story;
   return (
     <>
-      {skin ? (
-        <SkinGallery
-          championId={data.id}
-          championName={data.name}
-          skins={data.skins}
-          displayed={displayed}
-          onDisplay={setDisplayedUrl}
-        >
-          {heading}
-          {text && (
-            <div className="skin-description" key={skin.imageUrl}>
-              {!specific && <span className="utility-label">{t("champion.archiveLore")}</span>}
-              <p>{text}</p>
+      {heading}
+      <div className="champion-story">
+        <img className="champion-emblem" src={data.imageUrl} alt={t("champion.portraitAlt", { name: data.name })} />
+        <section className="champion-lore">
+          {biography && (
+            <div>
+              <h2 className="utility-label">{t("champion.lore")}</h2>
+              <p>{biography}</p>
             </div>
           )}
-        </SkinGallery>
-      ) : heading}
-      {(hasSeparateStory || showNotes || !skin) && (
-        <div className="champion-story">
-          <img className="champion-emblem" src={data.imageUrl} alt={t("champion.portraitAlt", { name: data.name })} />
-          <section className="champion-lore">
-            {hasSeparateStory && (skin || data.classicNotes ? (
-              <ChampionLoreBook
-                name={data.name}
-                lore={biography}
-                illustrationUrl={data.skins[0]?.imageUrl ?? data.imageUrl}
-              />
-            ) : (
-              <div>
-                <h2 className="utility-label">{t("champion.lore")}</h2>
-                <p>{biography}</p>
-              </div>
-            ))}
-            {showNotes && (
-              <div>
-                <h2 className="utility-label">{t("champion.classicNotes")}</h2>
-                <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+          {showNotes && (
+            <div>
+              <h2 className="utility-label">{t("champion.classicNotes")}</h2>
+              <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
+            </div>
+          )}
+        </section>
+      </div>
     </>
   );
 }

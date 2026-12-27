@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ChampionDetail } from "@wikilol/contracts";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { ChampionPage } from "./ChampionPage";
@@ -26,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
   Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
@@ -103,29 +104,125 @@ it("shows one biography for Original and Lord Darius and keeps a distinct skin s
   const next = screen.getByRole("button", { name: "Next skin" });
   for (const name of ["Original skin", "Lord Darius", "God-King Darius", "Original skin"]) {
     fireEvent.load(screen.getByRole("img", { name: `${name} for Darius` }));
-    const story = screen.queryByRole("button", { name: /Champion story/ });
+    expect(screen.queryByRole("button", { name: /Champion story/ })).toBeNull();
+    expect(document.querySelector(".lore-book")).toBeNull();
+    expect(document.querySelector(".champion-lore > div > p")).toBeNull();
     if (name === "God-King Darius") {
       expect(screen.getAllByText("Test alternate story.")).toHaveLength(1);
-      expect(story).toBeTruthy();
-      expect(document.querySelector(".champion-lore > div > p")).toBeNull();
     } else {
       expect(screen.getAllByText(biography)).toHaveLength(1);
       expect(screen.getByText(biography).closest(".skin-copy")).toBeTruthy();
-      expect(screen.getByText("Champion story")).toBeTruthy();
-      expect(story).toBeNull();
+      expect(within(screen.getByRole("region", { name: /Skin gallery/i })).getByText("Champion story")).toBeTruthy();
     }
     fireEvent.click(next);
   }
 });
 
-it("does not repeat matching Classic lore in a book or notes, even with different markup", async () => {
+it("keeps the Classic book without repeating matching lore in notes, even with different markup", async () => {
   await visit({
     ...champion, id: "Jade_Garen", classicNotes: [champion.lore, "Separate note."],
     skins: [{ ...champion.skins[0]!, description: "A knight<br> of   Demacia." }],
   });
   expect(screen.getAllByText(champion.lore)).toHaveLength(1);
-  expect(screen.getByText("Separate note.")).toBeTruthy();
+  expect(screen.queryByText("Separate note.")).toBeNull();
+  expect(screen.getByRole("button", { name: /Champion story/ })).toBeTruthy();
+});
+
+it("ends the Classic panorama at the filmstrip regardless of the active skin", async () => {
+  await visit({ ...champion, id: "Jade_Garen", classicNotes: ["Separate ability note."] });
+  const gallery = screen.getByRole("region", { name: "SKIN GALLERY" });
+  const strip = within(gallery).getByRole("group", { name: "Select skin" });
+  const items = within(strip).getAllByRole("button");
+  expect(items).toHaveLength(3);
+  for (const [index, item] of items.entries()) {
+    fireEvent.click(item);
+    fireEvent.load(within(gallery).getByRole("img", { name: /for Garen/ }));
+    expect(within(gallery).getByText(champion.skins[index]!.description ?? champion.lore)).toBeTruthy();
+    expect(gallery.nextElementSibling).toBeNull();
+    expect(screen.queryByRole("img", { name: "Portrait of Garen" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Classic ability changes/i })).toBeNull();
+    expect(screen.queryByText("Separate ability note.")).toBeNull();
+    expect(screen.getByRole("button", { name: /Open book/ })).toBeTruthy();
+  }
+});
+
+it("keeps the Classic book accessible from the original and a skin with its own story", async () => {
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(320);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(480);
+  await visit({ ...champion, id: "Jade_Garen", classicNotes: ["Separate ability note."] });
+  const trigger = screen.getByRole("button", { name: /Champion story/ });
+  expect(trigger.closest(".skins-section")).toBeNull();
+  expect(trigger.querySelector(".lore-book-edition")?.textContent).toBe("LoL Classic");
+  fireEvent.click(screen.getByRole("button", { name: "Next skin" }));
+  fireEvent.load(screen.getByRole("img", { name: "Desert Trooper Garen for Garen" }));
+  expect(screen.getAllByText("Test desert story.")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: /Champion story/ })).toBe(trigger);
+  fireEvent.click(trigger);
+  const book = screen.getByRole("dialog", { name: /Garen/ });
+  fireEvent.click(within(book).getByRole("button", { name: /Open book/ }));
+  const spread = within(book).getByRole("region");
+  expect(spread.textContent).toContain(champion.lore);
+  expect(spread.textContent).not.toContain("Test desert story.");
+  expect(screen.getAllByText("Test desert story.")).toHaveLength(1);
+});
+
+it.each(["Darius", "Garen"])("isolates the Classic book from Current when revisiting %s", async (name) => {
+  const current = { ...champion, id: name, name, lore: "Current biography." };
+  const classic = { ...current, id: `Jade_${name}`, lore: "Archived biography.", classicNotes: [] };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === `/api/champions/${current.id}?locale=en_US`) return Response.json(current);
+    if (url === `/api/champions/${classic.id}?locale=en_US`) return Response.json(classic);
+    throw new Error("Unexpected request");
+  }));
+  localStorage.setItem("wikilol-language", "en");
+  let navigate!: ReturnType<typeof useNavigate>;
+  function DetailRoute() {
+    navigate = useNavigate();
+    return <ChampionPage />;
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  render(
+    <QueryClientProvider client={client}>
+      <I18nProvider>
+        <MemoryRouter initialEntries={[`/champions/${current.id}?era=classic`, `/champions/${classic.id}`]} initialIndex={0}>
+          <Routes>
+            <Route path="/champions/:championId" element={<DetailRoute />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  async function checkCurrent() {
+    expect(await screen.findByText(current.lore)).toBeTruthy();
+    expect(screen.getByText("Current League")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Open book/ })).toBeNull();
+    expect(document.querySelector(".lore-book")).toBeNull();
+    expect(screen.queryByText(classic.lore)).toBeNull();
+  }
+  await checkCurrent();
+  for (let visit = 0; visit < 2; visit++) {
+    await act(async () => { await navigate(1); });
+    expect(await screen.findByText(classic.lore)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Open book/ }));
+    expect(screen.getByRole("dialog", { name: new RegExp(name) })).toBeTruthy();
+    await act(async () => { await navigate(-1); });
+    await checkCurrent();
+  }
+});
+
+it("does not turn a skin description or notes into a missing biography", async () => {
+  await visit({ ...champion, id: "Jade_Garen", lore: " <br/> ", classicNotes: ["Notes."], skins: [champion.skins[1]!] });
+  expect(screen.getByText("Test desert story.")).toBeTruthy();
+  expect(screen.queryByText("Notes.")).toBeNull();
   expect(screen.queryByRole("button", { name: /Champion story/ })).toBeNull();
+});
+
+it("keeps the book when there is no gallery and filters biography copies out of Classic notes", async () => {
+  await visit({ ...champion, id: "Jade_Garen", skins: [], classicNotes: [champion.lore, "Different note."] });
+  expect(screen.getAllByText(champion.lore)).toHaveLength(1);
+  expect(screen.getByText("Different note.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Champion story/ })).toBeTruthy();
 });
 
 it("renders fallback biography markup as text with line breaks", async () => {
@@ -240,7 +337,7 @@ it("distinguishes horizontal swipes from scrolling, pinch gestures and taps", as
   expect(within(viewer).getByRole("heading").textContent).toBe("Original skin");
 });
 
-it("preserves the Spanish Classic book, notes, archive route and original asset after a retry", async () => {
+it("preserves the Spanish Classic book, archive route and original asset after a retry", async () => {
   const historical = "/images/classic/5.24.1/Garen_5.jpg";
   const request = await visit({
     ...champion, id: "Jade_Garen", classicNotes: ["Cambio de prueba."],
@@ -248,7 +345,8 @@ it("preserves the Spanish Classic book, notes, archive route and original asset 
   }, "es");
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/champions/Jade_Garen?locale=es_ES");
   expect(screen.getByRole("link", { name: "Volver al archivo" }).getAttribute("href")).toBe("/champions?era=classic");
-  expect(screen.getByText("Cambio de prueba.")).toBeTruthy();
+  expect(screen.queryByText("Cambio de prueba.")).toBeNull();
+  expect(screen.queryByText("Cambios de habilidades en Classic")).toBeNull();
   fireEvent.load(screen.getByRole("img", { name: /Garen tipo duro/ }));
   expect(screen.getAllByText("Texto del aspecto clásico.")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Aspecto siguiente" })).toBeNull();
@@ -268,6 +366,7 @@ it("preserves the Spanish Classic book, notes, archive route and original asset 
 it("still renders the dossier without inventing missing art or a Classic story", async () => {
   await visit({ ...champion, id: "Jade_Garen", skins: [], lore: "", classicNotes: ["Notes only."] });
   expect(screen.getByText("Notes only.")).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Portrait of Garen" }).getAttribute("src")).toBe(champion.imageUrl);
   expect(screen.queryByRole("region", { name: "SKIN GALLERY" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Champion story/ })).toBeNull();
 });
