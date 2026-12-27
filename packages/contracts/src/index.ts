@@ -99,8 +99,12 @@ export const mostPlayedChampionSchema = z.object({
   gamesPlayed: z.number().int().nonnegative(),
 });
 
+export const matchPositionSchema = z.enum(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
+export type MatchPosition = z.infer<typeof matchPositionSchema>;
+
 const recentMatchSchema = z.object({
   matchId: z.string(),
+  position: matchPositionSchema.nullish(),
   championName: z.string(),
   championImageUrl: z.string().nullable(),
   win: z.boolean(),

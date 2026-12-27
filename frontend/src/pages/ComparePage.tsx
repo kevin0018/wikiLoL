@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowIcon } from "../components/Icons";
 import { PageTransition } from "../components/PageTransition";
+import { PerformanceComparison } from "../components/RecentPerformance";
 import { RegionSelect } from "../components/RegionSelect";
 import { ErrorState, LoadingState } from "../components/States";
 import {
@@ -121,11 +122,7 @@ export function ComparePage() {
         </form>
 
         {leftLookup && rightLookup ? (
-          <section className="comparison-stage" aria-live="polite">
-            <span className="comparison-versus" aria-hidden="true">VS</span>
-            <PlayerDossier side="left" lookup={leftLookup} />
-            <PlayerDossier side="right" lookup={rightLookup} />
-          </section>
+          <ComparisonStage left={leftLookup} right={rightLookup} />
         ) : (
           <section className="comparison-empty">
             <strong>{t("compare.emptyTitle")}</strong>
@@ -181,18 +178,38 @@ function ComparisonField({
   );
 }
 
-function PlayerDossier({
-  side,
-  lookup,
-}: {
-  side: "left" | "right";
-  lookup: PlayerLookup;
-}) {
-  const { dataDragonLocale, locale, t } = useI18n();
-  const profile = useQuery({
+function useProfile(lookup: PlayerLookup) {
+  return useQuery({
     queryKey: playerQueryKeys.profile(lookup),
     queryFn: () => api.profile(lookup),
   });
+}
+
+function ComparisonStage({ left, right }: { left: PlayerLookup; right: PlayerLookup }) {
+  const first = useProfile(left);
+  const second = useProfile(right);
+  return (
+    <>
+      <section className="comparison-stage" aria-live="polite">
+        <span className="comparison-versus" aria-hidden="true">VS</span>
+        <PlayerDossier side="left" lookup={left} profile={first} />
+        <PlayerDossier side="right" lookup={right} profile={second} />
+      </section>
+      {first.data && second.data && <PerformanceComparison left={first.data} right={second.data} />}
+    </>
+  );
+}
+
+function PlayerDossier({
+  side,
+  lookup,
+  profile,
+}: {
+  side: "left" | "right";
+  lookup: PlayerLookup;
+  profile: ReturnType<typeof useProfile>;
+}) {
+  const { dataDragonLocale, locale, t } = useI18n();
   const ranks = useQuery({
     queryKey: playerQueryKeys.ranks(profile.data?.puuid, lookup.region),
     queryFn: () => api.ranks(profile.data!.puuid, lookup.region),

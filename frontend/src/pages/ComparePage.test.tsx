@@ -7,6 +7,7 @@ import { ComparePage } from "./ComparePage";
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -22,7 +23,7 @@ function Matchups() {
   );
 }
 
-it("reuses each player's profile, ranks, and masteries when their opponent or side changes", async () => {
+it("reuses each player's profile, ranks, masteries and activity when their opponent or side changes", async () => {
   const requests: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (request: string) => {
     const url = new URL(request, "http://localhost");
@@ -41,6 +42,9 @@ it("reuses each player's profile, ranks, and masteries when their opponent or si
         summonerLevel: 100,
       });
     }
+    if (resource === "activity") {
+      return Response.json({ matches: [], mostPlayed: [] });
+    }
     return Response.json([]);
   }));
 
@@ -55,16 +59,61 @@ it("reuses each player's profile, ranks, and masteries when their opponent or si
     </QueryClientProvider>,
   );
 
-  await waitFor(() => expect(requests).toHaveLength(6));
+  await waitFor(() => expect(requests).toHaveLength(8));
+  await waitFor(() => expect(screen.getAllByText("No matches are available in the recent history.")).toHaveLength(2));
+  expect(screen.queryByText("CS/min")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Second matchup" }));
   await screen.findByRole("heading", { name: "Charlie" });
-  await waitFor(() => expect(requests).toHaveLength(9));
+  await waitFor(() => expect(requests).toHaveLength(12));
   fireEvent.click(screen.getByRole("button", { name: "Third matchup" }));
   await screen.findByRole("heading", { name: "Bravo" });
 
   expect(requests.sort()).toEqual(
-    ["mastery", "profile", "rank"].flatMap((resource) =>
+    ["activity", "mastery", "profile", "rank"].flatMap((resource) =>
       ["alpha", "bravo", "charlie"].map((player) => `${resource}:${player}`),
     ),
   );
+});
+
+it("keeps the available history visible when the other player is throttled", async () => {
+  window.localStorage.setItem("wikilol-language", "es");
+  vi.stubGlobal("fetch", async (request: string) => {
+    const url = new URL(request, "http://localhost");
+    if (url.pathname.endsWith("/profile")) {
+      const gameName = url.searchParams.get("gameName");
+      return Response.json({
+        gameName, tagLine: "TAG", region: url.searchParams.get("region"),
+        puuid: gameName, iconUrl: "/icon.png", summonerLevel: 42,
+      });
+    }
+    if (!url.pathname.endsWith("/activity")) return Response.json([]);
+    if (url.searchParams.get("puuid") === "Bravo") {
+      return Response.json({}, { status: 429, headers: { "Retry-After": "30" } });
+    }
+    return Response.json({
+      matches: [{
+        matchId: "EUW1_1", championName: "Ahri", championImageUrl: null, position: "MIDDLE",
+        win: true, kills: 4, deaths: 0, assists: 2, farm: 173, durationSeconds: 1200, queueId: 420, startedAt: 0,
+      }],
+      mostPlayed: [],
+    });
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <I18nProvider>
+        <MemoryRouter initialEntries={["/compare?a=Alpha%23TAG&b=Bravo%23TAG&br=KR"]}>
+          <ComparePage />
+        </MemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+
+  await screen.findByRole("table", { name: "Rendimiento reciente" });
+  await screen.findByText(/Límite de solicitudes/);
+  expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  expect(screen.getByText("8,7")).toBeTruthy();
+  expect(screen.getByText("Central")).toBeTruthy();
+  expect(screen.getByText("Sin muertes")).toBeTruthy();
+  expect(screen.getByText("Mínimo 6 partidas")).toBeTruthy();
+  expect(screen.getByText("Bravo#TAG · KR")).toBeTruthy();
 });

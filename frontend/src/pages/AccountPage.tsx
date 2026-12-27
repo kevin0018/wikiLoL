@@ -10,6 +10,7 @@ import { RecentMatchHistory } from "../components/RecentMatchHistory";
 import { ErrorState, LoadingState } from "../components/States";
 import { api, ApiError } from "../services/api";
 import { championSplashUrl } from "../lib/championAssets";
+import { useActivity } from "../lib/useActivity";
 import { playerQueryKeys } from "../lib/playerQueryKeys";
 import { useI18n } from "../i18n/I18nProvider";
 
@@ -39,17 +40,7 @@ export function AccountPage() {
       api.mastery(profile.data!.puuid, lookup!.region, dataDragonLocale),
     enabled: Boolean(profile.data && lookup),
   });
-  const activity = useQuery({
-    queryKey: [
-      "account-activity",
-      profile.data?.puuid,
-      lookup?.region,
-      dataDragonLocale,
-    ],
-    queryFn: () =>
-      api.activity(profile.data!.puuid, lookup!.region, dataDragonLocale),
-    enabled: Boolean(profile.data && lookup),
-  });
+  const { activity, retryAfter } = useActivity(profile.data);
 
   if (!lookup) {
     return (
@@ -133,7 +124,7 @@ export function AccountPage() {
           <button
             className="profile-refresh"
             type="button"
-            disabled={refreshing}
+            disabled={refreshing || retryAfter > 0}
             aria-busy={refreshing}
             onClick={() => {
               void profile.refetch();
@@ -182,6 +173,7 @@ export function AccountPage() {
           tagLine={profile.data.tagLine}
           loading={activity.isPending}
           error={activity.isError}
+          retryAfter={retryAfter}
           retry={() => void activity.refetch()}
         />
         <aside className="account-side">
@@ -190,7 +182,9 @@ export function AccountPage() {
               <LoadingState label={t("account.loadingMatches")} />
             ) : (
               <ChampionStatList
-                label={t("account.matchesEyebrow")}
+                label={activity.data?.matches.length
+                  ? t("account.matchesEyebrow", { count: activity.data.matches.length })
+                  : t("account.recentMatches")}
                 title={t("account.mostPlayed")}
                 emptyMessage={t(activity.isError ? "common.error.message" : "account.matchesEmpty")}
                 champions={(activity.data?.mostPlayed ?? []).map((champion) => ({

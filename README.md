@@ -18,6 +18,12 @@ profiles, ranks, champion masteries, and champion data.
 - Browse match history 20 games at a time with items, farm, kill participation,
   and multikill badges. Open a game to see both teams' scoreboards, damage,
   gold, and farm.
+- Compare up to 20 recent games across all queues. KDA uses combined totals,
+  CS/min uses total farm over minutes with known farm, and kill participation
+  averages reported percentages. Win rate change compares the newest half
+  with the preceding equal sample (at least three games each), in percentage
+  points. Champions rank by wins, then fewer losses. Unassigned games stay
+  separate from the five roles.
 - Compare two players—even across different regions—through a shareable URL.
 - Browse the current and LoL Classic champion rosters, filter them by role, and
   explore their skin galleries. In Classic, read archived champion lore in an

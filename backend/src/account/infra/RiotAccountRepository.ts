@@ -1,4 +1,4 @@
-import type { MatchDetails, MatchHistoryPage, RecentMatch } from "@wikilol/contracts";
+import { matchPositionSchema, type MatchDetails, type MatchHistoryPage, type RecentMatch } from "@wikilol/contracts";
 import type {
   AccountActivity,
   AccountProfile,
@@ -86,6 +86,7 @@ const matchSchema = z.object({
         championId: z.number(),
         championName: z.string().optional(),
         teamId: z.number().default(0),
+        teamPosition: matchPositionSchema.nullable().catch(null),
         playerSubteamId: z.number().default(0),
         riotIdGameName: z.string().default(""),
         riotIdTagline: z.string().default(""),
@@ -278,6 +279,7 @@ export class RiotAccountRepository implements AccountRepository {
       const patch = matchItemPatch(info.gameVersion);
       return {
         matchId,
+        position: player.teamPosition,
         championName: champion?.championName ?? player.championName ?? String(player.championId),
         championImageUrl: champion?.championImageUrl ?? null,
         win: player.win,
