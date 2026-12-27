@@ -50,6 +50,15 @@ export function ChampionPage() {
   const data = champion.data;
   const classic = data.classicNotes !== undefined;
   const hasStory = Boolean(data.lore || data.classicNotes?.length);
+  const heading = (
+    <header className="champion-heading">
+      <p className="eyebrow">
+        {data.roles.map((role) => t(`common.role.${role}` as TranslationKey)).join(" / ")}
+      </p>
+      <h1 className={data.name.length > 8 ? "long-name" : undefined}>{data.name}</h1>
+      <p className="champion-title">{data.title}</p>
+    </header>
+  );
 
   return (
     <PageTransition className="champion-page">
@@ -69,29 +78,17 @@ export function ChampionPage() {
         <span className="champion-era">{t(classic ? "champions.classic" : "champions.current")}</span>
       </div>
 
-      <div className="champion-detail-layout">
-        <header className="champion-profile">
-          <div className="champion-emblem">
-            <img
-              src={data.imageUrl}
-              alt={t("champion.portraitAlt", { name: data.name })}
-            />
-          </div>
-          <div className="champion-heading">
-            <p className="eyebrow">
-              {data.roles
-                .map((role) =>
-                  t(`common.role.${role}` as TranslationKey),
-                )
-                .join(" / ")}
-            </p>
-            <h1 className={data.name.length > 8 ? "long-name" : undefined}>{data.name}</h1>
-            <p className="champion-title">{data.title}</p>
-          </div>
-        </header>
-
-        <SkinGallery key={data.id} championId={data.id} championName={data.name} skins={data.skins} />
-
+      {data.skins.length > 0 ? (
+        <SkinGallery
+          key={data.id}
+          championId={data.id}
+          championName={data.name}
+          skins={data.skins}
+          heading={heading}
+        />
+      ) : heading}
+      <div className="champion-story">
+        <img className="champion-emblem" src={data.imageUrl} alt={t("champion.portraitAlt", { name: data.name })} />
         {hasStory && (
           <section className="champion-lore">
             {data.lore && (classic ? (

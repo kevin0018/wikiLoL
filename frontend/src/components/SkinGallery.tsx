@@ -10,14 +10,17 @@ interface GalleryProps {
   skins: ChampionSkin[];
 }
 
-export function SkinGallery({ championId, championName, skins }: GalleryProps) {
+export function SkinGallery({ championId, championName, skins, heading }: GalleryProps & { heading: ReactNode }) {
   const { t } = useI18n();
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [displayedUrl, setDisplayedUrl] = useState<string>();
   const expandRef = useRef<HTMLButtonElement>(null);
   const activeIndex = Math.min(index, skins.length - 1);
   const activeSkin = skins[activeIndex];
   if (!activeSkin) return null;
+  const displayed = skins.find((skin) => skin.imageUrl === displayedUrl);
+  const caption = displayed ?? activeSkin;
 
   function move(direction: number) {
     setIndex((current) => (Math.min(current, skins.length - 1) + direction + skins.length) % skins.length);
@@ -25,6 +28,7 @@ export function SkinGallery({ championId, championName, skins }: GalleryProps) {
 
   function navigate(event: KeyboardEvent) {
     if (skins.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target instanceof Element && event.target.closest(".skin-description")) return;
     switch (event.key) {
       case "ArrowLeft": move(-1); break;
       case "ArrowRight": move(1); break;
@@ -39,12 +43,23 @@ export function SkinGallery({ championId, championName, skins }: GalleryProps) {
     <section className="skins-section" aria-label={t("champion.skins")} onKeyDown={navigate}>
       <SkinStage move={move}>
         <div className="skin-canvas">
-          <SkinArtwork key={activeSkin.imageUrl} skin={activeSkin} championName={championName} />
+          <SkinArtwork
+            skin={activeSkin}
+            championName={championName}
+            panoramic
+            onSourceChange={(source) => setDisplayedUrl(source ? activeSkin.imageUrl : undefined)}
+          />
+        </div>
+        <div className="skin-copy">
+          {heading}
+          {displayed?.description && (
+            <p className="skin-description" key={displayed.imageUrl}>{displayed.description}</p>
+          )}
         </div>
         <div className="skin-gallery-caption">
           <div className="skin-legend">
             <span className="utility-label">{t("champion.skins")}</span>
-            <h2 aria-live={viewerOpen ? "off" : "polite"}>{activeSkin.name}</h2>
+            <SkinTitle skins={skins} skin={caption} announce={!viewerOpen} />
           </div>
           <SkinNavigation index={activeIndex} total={skins.length} move={move} />
           <button
@@ -57,6 +72,7 @@ export function SkinGallery({ championId, championName, skins }: GalleryProps) {
             onClick={() => setViewerOpen(true)}
           >
             <ExpandIcon />
+            <span>{t("champion.expandShort")}</span>
           </button>
         </div>
       </SkinStage>
@@ -72,11 +88,30 @@ export function SkinGallery({ championId, championName, skins }: GalleryProps) {
           move={move}
           onClose={() => {
             setViewerOpen(false);
-            expandRef.current?.focus({ preventScroll: true });
+            const expand = expandRef.current;
+            const retry = expand?.closest(".skin-stage")?.querySelector<HTMLButtonElement>(".skin-artwork-error button");
+            (retry ?? expand)?.focus({ preventScroll: true });
           }}
         />
       )}
     </section>
+  );
+}
+
+function SkinTitle({ skins, skin, id, announce = true }: {
+  skins: ChampionSkin[];
+  skin: ChampionSkin;
+  id?: string;
+  announce?: boolean;
+}) {
+  // Stack the other titles invisibly so wrapping never shifts the controls.
+  return (
+    <div className="skin-title">
+      <h2 id={id} aria-live={announce ? "polite" : "off"}>{skin.name}</h2>
+      {skins.map((item) => item.num !== skin.num && (
+        <span key={item.num} aria-hidden="true">{item.name}</span>
+      ))}
+    </div>
   );
 }
 
@@ -152,7 +187,10 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
 
   const skin = skins[index];
   if (!skin) return null;
-  const downloadUrl = loadedAsset?.imageUrl === skin.imageUrl ? loadedAsset.downloadUrl : skin.imageUrl;
+  const downloadUrl = loadedAsset?.imageUrl === skin.imageUrl ? loadedAsset.downloadUrl : null;
+  const displayed = loadedAsset?.downloadUrl
+    ? skins.find((item) => item.imageUrl === loadedAsset.imageUrl)
+    : undefined;
 
   return (
     <dialog
@@ -171,24 +209,20 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
         <header className="skin-viewer-bar">
           <div>
             <span className="utility-label">{championName}</span>
-            <h2 id={titleId} aria-live="polite">{skin.name}</h2>
+            <SkinTitle id={titleId} skins={skins} skin={displayed ?? skin} />
           </div>
-          {downloadUrl === null ? (
-            <button className="skin-viewer-action" type="button" aria-label={t("champion.download")} disabled>
-              <DownloadIcon />
-              <span>{t("champion.download")}</span>
-            </button>
-          ) : (
-            <a
-              className="skin-viewer-action"
-              href={downloadUrl}
-              download={`${championId}-${skin.num}.jpg`}
-              aria-label={t("champion.download")}
-            >
-              <DownloadIcon />
-              <span>{t("champion.download")}</span>
-            </a>
-          )}
+          <a
+            className="skin-viewer-action"
+            role="link"
+            tabIndex={downloadUrl ? 0 : -1}
+            aria-disabled={!downloadUrl || undefined}
+            href={downloadUrl ?? undefined}
+            download={`${championId}-${skin.num}.jpg`}
+            aria-label={t("champion.download")}
+          >
+            <DownloadIcon />
+            <span>{t("champion.download")}</span>
+          </a>
           <button
             className="skin-viewer-action"
             type="button"
@@ -202,7 +236,6 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
         </header>
         <SkinStage viewer move={move}>
           <SkinArtwork
-            key={skin.imageUrl}
             skin={skin}
             championName={championName}
             onSourceChange={(downloadUrl) => setLoadedAsset({ imageUrl: skin.imageUrl, downloadUrl })}
@@ -236,40 +269,88 @@ function SkinNavigation({ index, total, move }: { index: number; total: number; 
   );
 }
 
-function SkinArtwork({ skin, championName, onSourceChange }: {
+interface ArtworkLayer {
+  id: number;
+  imageUrl: string;
+  attempt: number;
+  status: "loading" | "ready" | "failed";
+}
+
+function SkinArtwork({ skin, championName, panoramic = false, onSourceChange }: {
   skin: ChampionSkin;
   championName: string;
-  onSourceChange?: (source: string | null) => void;
+  panoramic?: boolean;
+  onSourceChange: (source: string | null) => void;
 }) {
   const { t } = useI18n();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const source = attempt ? `${skin.imageUrl}?retry=${attempt}` : skin.imageUrl;
+  const reduceMotion = useReducedMotion();
+  const [layers, setLayers] = useState<ArtworkLayer[]>([
+    { id: 0, imageUrl: skin.imageUrl, attempt: 0, status: "loading" },
+  ]);
+  const current = layers.at(-1)!;
 
-  if (failed) {
-    return (
-      <div className="skin-artwork-error">
-        <p role="status">{t("champion.skinUnavailable")}</p>
-        <button type="button" className="skin-viewer-action" onClick={() => {
-          setAttempt((next) => next + 1);
-          setFailed(false);
-        }}>{t("common.retry")}</button>
-      </div>
-    );
+  // Keep the painted stack during rapid navigation. Unmount superseded requests
+  // immediately, even when returning to the same URL before a fade has ended.
+  function requestImage(attempt: number) {
+    setLayers([
+      ...layers.filter((layer) => layer.status === "ready"),
+      { id: current.id + 1, imageUrl: skin.imageUrl, attempt, status: "loading" },
+    ]);
+  }
+
+  if (current.imageUrl !== skin.imageUrl) requestImage(0);
+
+  function finish(source: string | null) {
+    const updated: ArtworkLayer = { ...current, status: source ? "ready" : "failed" };
+    setLayers((stack) => source && reduceMotion ? [updated] : [...stack.slice(0, -1), updated]);
+    onSourceChange(source);
+  }
+
+  async function reveal(image: HTMLImageElement, source: string) {
+    // A cached resource can still be waiting for its decoded pixels.
+    try {
+      if (image.decode) await image.decode();
+    } catch {
+      if (image.isConnected) finish(null);
+      return;
+    }
+    if (image.isConnected) finish(source);
   }
 
   return (
-    <img
-      className="skin-artwork"
-      src={source}
-      draggable={false}
-      alt={t("champion.skinAlt", { skin: skin.name, champion: championName })}
-      onLoad={() => onSourceChange?.(source)}
-      onError={() => {
-        setFailed(true);
-        onSourceChange?.(null);
-      }}
-    />
+    <>
+      {layers.map((layer) => {
+        if (layer.status === "failed") return null;
+        const source = layer.attempt ? `${layer.imageUrl}?retry=${layer.attempt}` : layer.imageUrl;
+        const pending = layer === current && layer.status === "loading";
+        return (
+          <div
+            key={layer.id}
+            className={layer.status === "ready" ? "skin-layer is-ready" : "skin-layer"}
+            aria-hidden={layer !== current || undefined}
+            onAnimationEnd={() => setLayers((stack) => stack.filter((item) => item.id >= layer.id))}
+          >
+            {panoramic && <img className="splash-bleed" src={source} alt="" draggable={false} />}
+            <img
+              className="skin-artwork"
+              src={source}
+              draggable={false}
+              alt={t("champion.skinAlt", { skin: skin.name, champion: championName })}
+              onLoad={pending ? (event) => void reveal(event.currentTarget, source) : undefined}
+              onError={pending ? () => finish(null) : undefined}
+            />
+          </div>
+        );
+      })}
+      {current.status === "failed" && (
+        <div className="skin-artwork-error">
+          <p role="status">{t("champion.skinUnavailable")}</p>
+          <button type="button" className="skin-viewer-action" onClick={() => requestImage(current.attempt + 1)}>
+            {t("common.retry")}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

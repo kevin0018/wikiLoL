@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ChampionDetail } from "@wikilol/contracts";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -11,8 +11,8 @@ const champion: ChampionDetail = {
   lore: "A knight of Demacia.", imageUrl: "/portrait.png",
   skins: [
     { num: 0, name: "Original skin", imageUrl: "/original.jpg" },
-    { num: 2, name: "Desert Trooper Garen", imageUrl: "/desert.jpg" },
-    { num: 5, name: "Rugged Garen", imageUrl: "/rugged.jpg" },
+    { num: 2, name: "Desert Trooper Garen", imageUrl: "/desert.jpg", description: "Test desert story." },
+    { num: 5, name: "Rugged Garen", imageUrl: "/rugged.jpg", description: "Test rugged story." },
   ],
 };
 
@@ -71,13 +71,72 @@ it("keeps a single thumbnail tab stop and shares selection and focus with the vi
   expect(within(dialog).getByRole("heading").textContent).toBe("Original skin");
   fireEvent.click(within(dialog).getByRole("button", { name: "Next skin" }));
   const link = within(dialog).getByRole("link", { name: "Download" });
+  expect(link.hasAttribute("href")).toBe(false);
+  fireEvent.load(within(dialog).getByRole("img"));
   expect(link.getAttribute("download")).toBe("Garen-2.jpg");
   expect(link.getAttribute("href")).toBe("/desert.jpg");
+  link.focus();
+  fireEvent.keyDown(link, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(link);
+  expect(link.hasAttribute("href")).toBe(false);
+  expect(within(dialog).getByRole("heading").textContent).toBe("Desert Trooper Garen");
+  fireEvent.load(within(dialog).getByRole("img"));
+  expect(within(dialog).getByRole("heading").textContent).toBe("Rugged Garen");
+  expect(link.getAttribute("href")).toBe("/rugged.jpg");
   fireEvent(dialog, new Event("cancel", { cancelable: true }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(expand);
-  expect(items[1]!.getAttribute("aria-current")).toBe("true");
+  expect(items[2]!.getAttribute("aria-current")).toBe("true");
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/champions/Garen?locale=en_US");
+});
+
+it("keeps the painted art and description together and ignores superseded decodes", async () => {
+  await visit(champion);
+  const next = screen.getByRole("button", { name: "Next skin" });
+  const art = () => screen.getByRole("img", { name: /for Garen/ });
+  fireEvent.load(art());
+  fireEvent.click(next);
+  const desert = art();
+  fireEvent.load(desert);
+  fireEvent.animationEnd(desert.parentElement!);
+  const story = screen.getByText("Test desert story.");
+  fireEvent.keyDown(story, { key: "End" });
+  expect(art()).toBe(desert);
+
+  fireEvent.click(next);
+  const rugged = art();
+  let release!: () => void;
+  const decoding = new Promise<void>((resolve) => { release = resolve; });
+  Object.defineProperty(rugged, "decode", { value: () => decoding });
+  fireEvent.load(rugged);
+  expect(desert.isConnected).toBe(true);
+  expect(story.isConnected).toBe(true);
+  expect(screen.queryByText("Test rugged story.")).toBeNull();
+  fireEvent.click(next);
+  const original = art();
+  expect(rugged.isConnected).toBe(false);
+  fireEvent.load(original);
+  await act(async () => { release(); await decoding; });
+  expect(screen.getByRole("heading", { name: "Original skin" })).toBeTruthy();
+  expect(screen.queryByText(/Test .* story/)).toBeNull();
+  expect(desert.isConnected).toBe(true);
+  fireEvent.animationEnd(original.parentElement!);
+  expect(desert.isConnected).toBe(false);
+});
+
+it("recovers from undecodable art without offering a broken download", async () => {
+  await visit(champion);
+  fireEvent.click(screen.getByRole("button", { name: "Expand Original skin image" }));
+  const viewer = within(screen.getByRole("dialog"));
+  const art = viewer.getByRole("img");
+  Object.defineProperty(art, "decode", { value: async () => { throw new Error("Broken JPEG"); } });
+  fireEvent.load(art);
+  const retry = await viewer.findByRole("button", { name: "Try again" });
+  const link = viewer.getByRole("link", { name: "Download" });
+  expect(link.hasAttribute("href")).toBe(false);
+  fireEvent.click(retry);
+  fireEvent.load(viewer.getByRole("img"));
+  expect(link.getAttribute("href")).toBe("/original.jpg?retry=1");
 });
 
 it("distinguishes horizontal swipes from scrolling, pinch gestures and taps", async () => {
@@ -110,11 +169,13 @@ it("preserves the Spanish Classic book, notes, archive route and original asset 
   const historical = "/images/classic/5.24.1/Garen_5.jpg";
   const request = await visit({
     ...champion, id: "Jade_Garen", classicNotes: ["Cambio de prueba."],
-    skins: [{ name: "Garen tipo duro", num: 5, imageUrl: historical }],
+    skins: [{ name: "Garen tipo duro", num: 5, imageUrl: historical, description: "Texto del aspecto clásico." }],
   }, "es");
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/champions/Jade_Garen?locale=es_ES");
   expect(screen.getByRole("link", { name: "Volver al archivo" }).getAttribute("href")).toBe("/champions?era=classic");
   expect(screen.getByText("Cambio de prueba.")).toBeTruthy();
+  fireEvent.load(screen.getByRole("img", { name: /Garen tipo duro/ }));
+  expect(screen.getAllByText("Texto del aspecto clásico.")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Aspecto siguiente" })).toBeNull();
   expect(screen.queryByRole("group")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Historia del campeón/ }));
@@ -123,7 +184,7 @@ it("preserves the Spanish Classic book, notes, archive route and original asset 
   fireEvent.click(screen.getByRole("button", { name: "Ampliar imagen de Garen tipo duro" }));
   const viewer = within(screen.getByRole("dialog", { name: "Garen tipo duro" }));
   fireEvent.error(viewer.getByRole("img"));
-  expect(viewer.getByRole("button", { name: "Descargar" }).hasAttribute("disabled")).toBe(true);
+  expect(viewer.getByRole("link", { name: "Descargar" }).getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(viewer.getByRole("button", { name: "Reintentar" }));
   fireEvent.load(viewer.getByRole("img"));
   expect(viewer.getByRole("link", { name: "Descargar" }).getAttribute("href")).toBe(historical + "?retry=1");
