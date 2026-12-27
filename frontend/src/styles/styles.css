@@ -1098,38 +1098,36 @@ main {
 .champion-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background: transparent;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
+  gap: var(--space-sm);
 }
 
 .champion-card {
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
   background: var(--deep-water);
 }
 
-.champion-card::before {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background: var(--gold);
-  content: "";
-  transition: width 260ms ease;
+.champion-grid article > a:focus-visible {
+  outline-offset: -3px;
 }
 
-.champion-card:hover::before {
-  width: 100%;
+@media (prefers-reduced-motion: no-preference) {
+  .champion-grid article {
+    transition: scale 200ms var(--ease-out), translate 200ms var(--ease-out);
+  }
+
+  .champion-grid article:has(> a:focus-visible) {
+    scale: 1.018;
+    translate: 0 -2px;
+  }
 }
 
-.champion-grid.is-classic {
-  gap: var(--space-xs);
-  border: 0;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .champion-grid article:hover {
+    scale: 1.018;
+    translate: 0 -2px;
+  }
 }
 
 .classic-champion-card {
@@ -1147,10 +1145,6 @@ main {
   border: 1px solid var(--color-rule);
   border-radius: 0.55rem;
   background: linear-gradient(105deg, color-mix(in oklch, var(--gold) 7%, var(--color-paper-2)), var(--color-paper-2) 70%);
-}
-
-.classic-champion-card > a:is(:hover, :focus-visible) {
-  border-color: var(--gold);
 }
 
 .classic-champion-card .champion-portrait {
@@ -1224,11 +1218,6 @@ main {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: filter 260ms ease;
-}
-
-.champion-card:hover .champion-portrait img {
-  filter: saturate(1.18);
 }
 
 .champion-card-identity {
@@ -1310,11 +1299,6 @@ main {
 .card-action svg {
   width: 16px;
   color: var(--gold);
-  transition: transform 160ms ease;
-}
-
-.champion-card:hover .card-action svg {
-  transform: translateX(4px);
 }
 
 .empty-state {
