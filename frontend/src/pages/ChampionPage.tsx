@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
 import {
   Link,
   useLocation,
@@ -49,35 +48,35 @@ export function ChampionPage() {
   }
 
   const data = champion.data;
+  const classic = data.classicNotes !== undefined;
+  const hasStory = Boolean(data.lore || data.classicNotes?.length);
 
   return (
     <PageTransition className="champion-page">
-      <Link
-        className="back-link"
-        to={data.classicNotes ? "/champions?era=classic" : "/champions"}
-        onClick={(event) => {
-          if (cameFromChampionArchive && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-            event.preventDefault();
-            navigate(-1);
-          }
-        }}
-      >
-        <ArrowIcon /> {t("champion.back")}
-      </Link>
+      <div className="champion-context">
+        <Link
+          className="back-link"
+          to={classic ? "/champions?era=classic" : "/champions"}
+          onClick={(event) => {
+            if (cameFromChampionArchive && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+              event.preventDefault();
+              navigate(-1);
+            }
+          }}
+        >
+          <ArrowIcon /> {t("champion.back")}
+        </Link>
+        <span className="champion-era">{t(classic ? "champions.classic" : "champions.current")}</span>
+      </div>
 
       <div className="champion-detail-layout">
-        <section className="champion-profile">
-          <motion.div
-            className="champion-emblem"
-            initial={{ scale: 0.78, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 140, damping: 18 }}
-          >
+        <header className="champion-profile">
+          <div className="champion-emblem">
             <img
               src={data.imageUrl}
               alt={t("champion.portraitAlt", { name: data.name })}
             />
-          </motion.div>
+          </div>
           <div className="champion-heading">
             <p className="eyebrow">
               {data.roles
@@ -86,35 +85,36 @@ export function ChampionPage() {
                 )
                 .join(" / ")}
             </p>
-            <h1>{data.name}</h1>
-            <h2>{data.title}</h2>
+            <h1 className={data.name.length > 8 ? "long-name" : undefined}>{data.name}</h1>
+            <p className="champion-title">{data.title}</p>
           </div>
-          {(data.lore || Boolean(data.classicNotes?.length)) && (
-            <div className="champion-lore">
-              {data.lore && (data.classicNotes ? (
-                <ChampionLoreBook
-                  key={data.id}
-                  name={data.name}
-                  lore={data.lore}
-                  illustrationUrl={data.skins[0]?.imageUrl ?? data.imageUrl}
-                />
-              ) : (
-                <div>
-                  <span className="utility-label">{t("champion.lore")}</span>
-                  <p>{data.lore}</p>
-                </div>
-              ))}
-              {Boolean(data.classicNotes?.length) && (
-                <div>
-                  <span className="utility-label">{t("champion.classicNotes")}</span>
-                  <ul>{data.classicNotes?.map((note, index) => <li key={index}>{note}</li>)}</ul>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+        </header>
 
         <SkinGallery key={data.id} championId={data.id} championName={data.name} skins={data.skins} />
+
+        {hasStory && (
+          <section className="champion-lore">
+            {data.lore && (classic ? (
+              <ChampionLoreBook
+                key={data.id}
+                name={data.name}
+                lore={data.lore}
+                illustrationUrl={data.skins[0]?.imageUrl ?? data.imageUrl}
+              />
+            ) : (
+              <div>
+                <h2 className="utility-label">{t("champion.lore")}</h2>
+                <p>{data.lore}</p>
+              </div>
+            ))}
+            {Boolean(data.classicNotes?.length) && (
+              <div>
+                <h2 className="utility-label">{t("champion.classicNotes")}</h2>
+                <ul>{data.classicNotes?.map((note, index) => <li key={index}>{note}</li>)}</ul>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </PageTransition>
   );

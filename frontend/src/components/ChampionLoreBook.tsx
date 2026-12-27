@@ -113,7 +113,7 @@ export function ChampionLoreBook({ name, lore, illustrationUrl }: {
     <div className="champion-archive-lore">
       <button
         type="button"
-        className="lore-book-trigger utility-label"
+        className="lore-book-trigger"
         ref={triggerRef}
         aria-haspopup="dialog"
         onClick={() => {
@@ -123,7 +123,12 @@ export function ChampionLoreBook({ name, lore, illustrationUrl }: {
           setOpen(true);
         }}
       >
-        {t("champion.archiveLore")} <ChevronIcon />
+        <img src={archiveCover} alt="" />
+        <span>
+          {t("champion.archiveLore")}
+          <span className="utility-label">{t("champion.openBook")}</span>
+        </span>
+        <ChevronIcon />
       </button>
 
       <dialog

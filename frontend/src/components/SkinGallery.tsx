@@ -1,6 +1,6 @@
 import type { ChampionSkin } from "@wikilol/contracts";
 import { useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { ChevronIcon, CloseIcon, DownloadIcon, ExpandIcon } from "./Icons";
 
@@ -24,39 +24,43 @@ export function SkinGallery({ championId, championName, skins }: GalleryProps) {
   }
 
   function navigate(event: KeyboardEvent) {
-    if (skins.length < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    if (skins.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+    switch (event.key) {
+      case "ArrowLeft": move(-1); break;
+      case "ArrowRight": move(1); break;
+      case "Home": setIndex(0); break;
+      case "End": setIndex(skins.length - 1); break;
+      default: return;
+    }
     event.preventDefault();
-    move(event.key === "ArrowLeft" ? -1 : 1);
   }
 
   return (
     <section className="skins-section" aria-label={t("champion.skins")} onKeyDown={navigate}>
-      <header className="skin-gallery-heading">
-        <div aria-live="polite">
-          <span className="utility-label">{t("champion.skins")}</span>
-          <h2>{activeSkin.name}</h2>
-        </div>
-        <button
-          className="skin-expand"
-          type="button"
-          ref={expandRef}
-          aria-label={t("champion.expand", { skin: activeSkin.name })}
-          onClick={() => setViewerOpen(true)}
-        >
-          <ExpandIcon />
-          <span>{t("champion.expandShort")}</span>
-        </button>
-      </header>
-
-      <div className="skin-gallery-frame">
-        <div className="skin-stage">
+      <SkinStage move={move}>
+        <div className="skin-canvas">
           <SkinArtwork key={activeSkin.imageUrl} skin={activeSkin} championName={championName} />
         </div>
-        <div className="skin-gallery-controls">
+        <div className="skin-gallery-caption">
+          <div className="skin-legend">
+            <span className="utility-label">{t("champion.skins")}</span>
+            <h2 aria-live={viewerOpen ? "off" : "polite"}>{activeSkin.name}</h2>
+          </div>
           <SkinNavigation index={activeIndex} total={skins.length} move={move} />
+          <button
+            className="skin-expand"
+            type="button"
+            ref={expandRef}
+            aria-haspopup="dialog"
+            aria-label={t("champion.expand", { skin: activeSkin.name })}
+            title={t("champion.expandShort")}
+            onClick={() => setViewerOpen(true)}
+          >
+            <ExpandIcon />
+          </button>
         </div>
-        {skins.length > 1 && <SkinFilmstrip skins={skins} index={activeIndex} select={setIndex} />}
-      </div>
+      </SkinStage>
+      {skins.length > 1 && <SkinFilmstrip skins={skins} index={activeIndex} select={setIndex} />}
 
       {viewerOpen && (
         <SkinViewer
@@ -73,6 +77,46 @@ export function SkinGallery({ championId, championName, skins }: GalleryProps) {
         />
       )}
     </section>
+  );
+}
+
+function SkinStage({ children, move, viewer = false }: {
+  children: ReactNode;
+  move: (direction: number) => void;
+  viewer?: boolean;
+}) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+
+  return (
+    <div
+      className={viewer ? "skin-viewer-stage" : "skin-stage"}
+      onPointerDown={() => { swiped.current = false; }}
+      onTouchStart={({ touches }) => {
+        swiped.current = false;
+        const finger = touches[0];
+        start.current = touches.length === 1 && finger ? { x: finger.clientX, y: finger.clientY } : null;
+      }}
+      onTouchCancel={() => { start.current = null; }}
+      onTouchEnd={({ changedTouches }) => {
+        const from = start.current;
+        start.current = null;
+        const end = changedTouches[0];
+        if (!from || !end) return;
+        const dx = end.clientX - from.x;
+        const dy = end.clientY - from.y;
+        if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          swiped.current = true;
+          move(dx < 0 ? 1 : -1);
+        }
+      }}
+      onClickCapture={(event) => {
+        if (swiped.current && event.detail > 0) event.stopPropagation();
+        swiped.current = false;
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -156,17 +200,15 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
             <span>{t("champion.close")}</span>
           </button>
         </header>
-        <div className="skin-viewer-stage">
+        <SkinStage viewer move={move}>
           <SkinArtwork
             key={skin.imageUrl}
             skin={skin}
             championName={championName}
             onSourceChange={(downloadUrl) => setLoadedAsset({ imageUrl: skin.imageUrl, downloadUrl })}
           />
-        </div>
-        <div className="skin-gallery-controls">
-          <SkinNavigation index={index} total={skins.length} move={move} />
-        </div>
+        </SkinStage>
+        <SkinNavigation index={index} total={skins.length} move={move} />
         {skins.length > 1 && <SkinFilmstrip skins={skins} index={index} select={select} viewer />}
       </div>
     </dialog>
@@ -177,7 +219,7 @@ function SkinNavigation({ index, total, move }: { index: number; total: number; 
   const { t } = useI18n();
   if (total < 2) return null;
   return (
-    <>
+    <div className="skin-gallery-controls">
       <button className="skin-prev" type="button" aria-label={t("champion.previous")} onClick={() => move(-1)}>
         <ChevronIcon />
       </button>
@@ -190,7 +232,7 @@ function SkinNavigation({ index, total, move }: { index: number; total: number; 
       <button className="skin-next" type="button" aria-label={t("champion.next")} onClick={() => move(1)}>
         <ChevronIcon />
       </button>
-    </>
+    </div>
   );
 }
 
@@ -220,6 +262,7 @@ function SkinArtwork({ skin, championName, onSourceChange }: {
     <img
       className="skin-artwork"
       src={source}
+      draggable={false}
       alt={t("champion.skinAlt", { skin: skin.name, champion: championName })}
       onLoad={() => onSourceChange?.(source)}
       onError={() => {
@@ -245,6 +288,7 @@ function SkinFilmstrip({ skins, index, select, viewer = false }: {
     const strip = stripRef.current;
     const active = activeRef.current;
     if (!strip || !active) return;
+    if (strip.contains(document.activeElement)) active.focus({ preventScroll: true });
 
     const reveal = (behavior: ScrollBehavior) => {
       const rail = strip.getBoundingClientRect();
@@ -284,14 +328,14 @@ function SkinFilmstrip({ skins, index, select, viewer = false }: {
           key={skin.num}
           ref={position === index ? activeRef : undefined}
           type="button"
+          tabIndex={position === index ? 0 : -1}
           aria-current={position === index ? "true" : undefined}
           aria-label={skin.name}
+          title={skin.name}
           onClick={() => select(position)}
         >
-          <span className="skin-thumbnail-art">
-            <img src={skin.imageUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />
-          </span>
-          <span>{skin.name}</span>
+          <img src={skin.imageUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />
+          <span aria-hidden="true">{skin.name}</span>
         </button>
       ))}
     </div>
