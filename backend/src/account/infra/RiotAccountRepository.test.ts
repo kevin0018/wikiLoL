@@ -7,6 +7,7 @@ import { RiotAccountRepository } from "./RiotAccountRepository.js";
 const originalApiKey = process.env.RIOT_API_KEY;
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   if (originalApiKey === undefined) {
@@ -85,6 +86,34 @@ describe("RiotAccountRepository", () => {
     expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 
+  it("paces two cold histories together and reuses the same 42 requests across locales", async () => {
+    process.env.RIOT_API_KEY = "test-key";
+    vi.useFakeTimers();
+    const starts: number[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      starts.push(Date.now());
+      const player = url.includes("alpha") ? "alpha" : "bravo";
+      if (url.includes("/ids?")) {
+        return Response.json(Array.from({ length: 20 }, (_, i) => player + i));
+      }
+      return Response.json({ info: { participants: [{ puuid: player, championId: 103 }] } });
+    });
+    const dataDragon = new DataDragonClient();
+    vi.spyOn(dataDragon, "getChampionByNumericId").mockResolvedValue({
+      id: "Ahri", key: "103", name: "Ahri", title: "", tags: [], blurb: "", image: { full: "Ahri.png" },
+    });
+    const repository = new RiotAccountRepository(dataDragon);
+    const load = (name: string, locale: string) => repository.getActivity(name, Region.from("EUW"), locale);
+    const histories = Promise.all([load("alpha", "en_US"), load("bravo", "en_US"), load("alpha", "es_ES")]);
+    await vi.advanceTimersByTimeAsync(2000);
+    for (const history of await histories) expect(history.matches).toHaveLength(20);
+    await load("bravo", "es_ES");
+    expect(starts).toHaveLength(42);
+    for (const time of starts) {
+      expect(starts.filter((start) => start > time - 1000 && start <= time).length).toBeLessThanOrEqual(18);
+    }
+  });
+
   it("requests older history by offset and reuses cached match payloads across pages", async () => {
     process.env.RIOT_API_KEY = "test-key";
     const fetchMock = vi.fn<typeof fetch>()
@@ -136,7 +165,6 @@ describe("RiotAccountRepository", () => {
       .mockResolvedValueOnce(Response.json(league))
       .mockResolvedValueOnce(Response.json(identity))
       .mockResolvedValueOnce(new Response(null, { status: 429 }))
-      .mockResolvedValueOnce(Response.json(league))
       .mockResolvedValueOnce(Response.json(summoner));
     vi.stubGlobal("fetch", fetchMock);
     const repository = new RiotAccountRepository();
@@ -144,11 +172,11 @@ describe("RiotAccountRepository", () => {
     const queue = QueueType.from("RANKED_SOLO_5x5");
 
     const unresolved = await repository.getChallenger(region, queue, 1);
-    now.mockReturnValue(startedAt + 5000);
+    now.mockReturnValue(startedAt + 60_000);
     const resolved = await repository.getChallenger(region, queue, 1);
-    await expect(repository.getChallenger(region, queue, 1)).rejects.toMatchObject({ retryAfterSeconds: 5 });
+    await expect(repository.getChallenger(region, queue, 1)).resolves.toEqual(resolved);
     expect(fetchMock).toHaveBeenCalledTimes(6);
-    now.mockReturnValue(startedAt + 10_000);
+    now.mockReturnValue(startedAt + 65_000);
     const cached = await repository.getChallenger(region, queue, 1);
 
     expect(unresolved[0]?.riotIdForDisplay).toBe("Riot ID no disponible");
@@ -157,6 +185,6 @@ describe("RiotAccountRepository", () => {
     expect(unresolved[0]?.iconUrl).toBe("/api/assets/profile-icon/123.png");
     expect(resolved[0]?.iconUrl).toBeUndefined();
     expect(cached[0]?.iconUrl).toBe("/api/assets/profile-icon/123.png");
-    expect(fetchMock).toHaveBeenCalledTimes(8);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 });

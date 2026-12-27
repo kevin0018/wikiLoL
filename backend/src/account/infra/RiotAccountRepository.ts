@@ -15,7 +15,7 @@ import type {
 } from "../domain/value-object/Region.js";
 import { z } from "zod";
 import { dataDragonClient, type DataDragonClient } from "../../champion/infra/DataDragonClient.js";
-import { fetchJson, RiotRateLimitError, UpstreamError } from "../../shared/http.js";
+import { RiotClient } from "./RiotClient.js";
 
 const platformHosts: Record<RegionCode, string> = {
   EUW: "euw1.api.riotgames.com",
@@ -162,46 +162,14 @@ function playerFarm(player: PlayerMatch["player"]): number | null {
 
 const ACTIVITY_PAGE_SIZE = 20;
 export const MAX_MATCH_HISTORY_OFFSET = 1000;
-const MATCH_HISTORY_TTL_MS = 60_000;
-const MATCH_HISTORY_CACHE_LIMIT = 256;
-const MATCH_DETAILS_CACHE_LIMIT = 512;
-const ACCOUNT_CACHE_TTL_MS = 15 * 60 * 1000;
 const MATCH_BATCH_SIZE = 8;
-const MATCH_BATCH_PAUSE_MS = 1000;
-const DEFAULT_RIOT_RETRY_DELAY_MS = 5000;
-
-function riotRetryDeadline(retryAfter: string | null, now: number): number {
-  if (retryAfter === null) return now + DEFAULT_RIOT_RETRY_DELAY_MS;
-
-  const deadline = /^\d+$/.test(retryAfter)
-    ? now + Number(retryAfter) * 1000
-    : Date.parse(retryAfter);
-  return Number.isSafeInteger(deadline) ? Math.max(now, deadline) : now + DEFAULT_RIOT_RETRY_DELAY_MS;
-}
-
-function wait(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
 
 function profileIconUrl(iconId: number): string {
   return `/api/assets/profile-icon/${iconId}.png`;
 }
 
 export class RiotAccountRepository implements AccountRepository {
-  private readonly accountCache = new Map<
-    string,
-    { value: RiotAccount; expiresAt: number }
-  >();
-  private readonly accountRequests = new Map<string, Promise<RiotAccount>>();
-
-  private readonly matchHistoryCache = new Map<
-    string,
-    { page: PlayerMatchPage; expiresAt: number }
-  >();
-  private readonly matchHistoryRequests = new Map<string, Promise<PlayerMatchPage>>();
-
-  private readonly matchDetailsCache = new Map<string, Promise<MatchInfo>>();
-  private readonly riotRetryDeadlines = new Map<string, number>();
+  private readonly riot = new RiotClient();
 
   constructor(private readonly dataDragon: DataDragonClient = dataDragonClient) {}
 
@@ -210,7 +178,7 @@ export class RiotAccountRepository implements AccountRepository {
     tagLine: string,
     region: Region,
   ): Promise<AccountProfile> {
-    const account = await this.riotFetch(
+    const account = await this.riot.get(
       regionalHosts[region.value],
       `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
       riotAccountSchema,
@@ -228,7 +196,7 @@ export class RiotAccountRepository implements AccountRepository {
   }
 
   async getRanks(puuid: string, region: Region): Promise<AccountRank[]> {
-    const ranks = await this.riotFetch(
+    const ranks = await this.riot.get(
       platformHosts[region.value],
       `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`,
       z.array(rankSchema),
@@ -246,7 +214,7 @@ export class RiotAccountRepository implements AccountRepository {
     top: number,
     locale: string,
   ): Promise<ChampionMastery[]> {
-    const masteries = await this.riotFetch(
+    const masteries = await this.riot.get(
       platformHosts[region.value],
       `/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}`,
       z.array(masterySchema),
@@ -373,61 +341,25 @@ export class RiotAccountRepository implements AccountRepository {
     return { teams: [...teams.values()].sort((left, right) => left.teamId - right.teamId) };
   }
 
-  private getMatch(host: string, matchId: string): Promise<MatchInfo> {
-    const key = JSON.stringify([host, matchId]);
-    const existing = this.matchDetailsCache.get(key);
-    if (existing) return existing;
-
-    if (this.matchDetailsCache.size >= MATCH_DETAILS_CACHE_LIMIT) {
-      const oldest = this.matchDetailsCache.keys().next();
-      if (!oldest.done) this.matchDetailsCache.delete(oldest.value);
-    }
-    const request = Promise.resolve().then(() => this.riotFetch(
+  private async getMatch(host: string, matchId: string): Promise<MatchInfo> {
+    const match = await this.riot.get(
       host,
       `/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
       matchSchema,
-    )).then(({ info }) => info).catch((error: unknown) => {
-      if (this.matchDetailsCache.get(key) === request) this.matchDetailsCache.delete(key);
-      throw error;
-    });
-    this.matchDetailsCache.set(key, request);
-    return request;
+      24 * 60 * 60 * 1000,
+    );
+    return match.info;
   }
 
-  private getPlayerMatches(puuid: string, region: Region, matchCount: number, start = 0): Promise<PlayerMatchPage> {
+  private async getPlayerMatches(puuid: string, region: Region, matchCount: number, start = 0): Promise<PlayerMatchPage> {
     const host = regionalHosts[region.value];
-    const key = JSON.stringify([host, puuid, matchCount, start]);
-    const cached = this.matchHistoryCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.page);
-
-    const pending = this.matchHistoryRequests.get(key);
-    if (pending) return pending;
-
-    const request = this.fetchPlayerMatches(puuid, host, matchCount, start)
-      .then((page) => {
-        this.matchHistoryCache.delete(key);
-        if (this.matchHistoryCache.size >= MATCH_HISTORY_CACHE_LIMIT) {
-          const oldest = this.matchHistoryCache.keys().next();
-          if (!oldest.done) this.matchHistoryCache.delete(oldest.value);
-        }
-        this.matchHistoryCache.set(key, { page, expiresAt: Date.now() + MATCH_HISTORY_TTL_MS });
-        return page;
-      })
-      .finally(() => this.matchHistoryRequests.delete(key));
-    this.matchHistoryRequests.set(key, request);
-    return request;
-  }
-
-  private async fetchPlayerMatches(puuid: string, host: string, matchCount: number, start: number): Promise<PlayerMatchPage> {
-    const matchIds = await this.riotFetch(
+    const matchIds = await this.riot.get(
       host,
       `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${matchCount}`,
       z.array(z.string()),
     );
     const matches: PlayerMatch[] = [];
     for (let index = 0; index < matchIds.length; index += MATCH_BATCH_SIZE) {
-      if (index > 0) await wait(MATCH_BATCH_PAUSE_MS);
-
       const batch = await Promise.all(
         matchIds.slice(index, index + MATCH_BATCH_SIZE).map(async (matchId) => {
           const { participants, ...info } = await this.getMatch(host, matchId);
@@ -486,7 +418,7 @@ export class RiotAccountRepository implements AccountRepository {
     queue: QueueType,
     count = 5,
   ): Promise<ChallengerEntry[]> {
-    const league = await this.riotFetch(
+    const league = await this.riot.get(
       platformHosts[region.value],
       `/lol/league/v4/challengerleagues/by-queue/${encodeURIComponent(queue.value)}`,
       challengerSchema,
@@ -519,7 +451,7 @@ export class RiotAccountRepository implements AccountRepository {
   }
 
   private getSummoner(puuid: string, region: Region) {
-    return this.riotFetch(
+    return this.riot.get(
       platformHosts[region.value],
       `/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(puuid)}`,
       summonerSchema,
@@ -530,69 +462,12 @@ export class RiotAccountRepository implements AccountRepository {
     puuid: string,
     region: Region,
   ): Promise<RiotAccount> {
-    const cacheKey = `${region.value}:${puuid}`;
-    const cached = this.accountCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return Promise.resolve(cached.value);
-    }
-
-    const pending = this.accountRequests.get(cacheKey);
-    if (pending) {
-      return pending;
-    }
-
-    const request = this.riotFetch(
+    return this.riot.get(
       regionalHosts[region.value],
       `/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`,
       riotAccountSchema,
-    )
-      .then((account) => {
-        this.accountCache.set(cacheKey, {
-          value: account,
-          expiresAt: Date.now() + ACCOUNT_CACHE_TTL_MS,
-        });
-        return account;
-      })
-      .finally(() => {
-        this.accountRequests.delete(cacheKey);
-      });
-
-    this.accountRequests.set(cacheKey, request);
-    return request;
-  }
-
-  private async riotFetch<T>(
-    host: string,
-    path: string,
-    schema: z.ZodType<T>,
-  ): Promise<T> {
-    const apiKey = process.env.RIOT_API_KEY;
-    if (!apiKey) {
-      throw new Error("RIOT_API_KEY no está configurada.");
-    }
-    const blockedUntil = this.riotRetryDeadlines.get(host) ?? 0;
-    const now = Date.now();
-    if (blockedUntil > now) {
-      throw new RiotRateLimitError(Math.ceil((blockedUntil - now) / 1000));
-    }
-
-    try {
-      return await fetchJson(
-        `https://${host}${path}`,
-        { headers: { "X-Riot-Token": apiKey } },
-        schema,
-      );
-    } catch (error) {
-      if (!(error instanceof UpstreamError) || error.status !== 429) throw error;
-
-      const receivedAt = Date.now();
-      const retryAt = Math.max(
-        this.riotRetryDeadlines.get(host) ?? 0,
-        riotRetryDeadline(error.retryAfter, receivedAt),
-      );
-      this.riotRetryDeadlines.set(host, retryAt);
-      throw new RiotRateLimitError(Math.ceil((retryAt - receivedAt) / 1000));
-    }
+      15 * 60 * 1000,
+    );
   }
 }
 

@@ -69,6 +69,23 @@ describe("API", () => {
     expect(other.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("only lets the CDN share complete standings and retries missing entries", async () => {
+    vi.stubEnv("RIOT_API_KEY", "test-key");
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ entries: [{ puuid: "fixture" }] }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ puuid: "fixture", profileIconId: 1, summonerLevel: 20 }))
+      .mockResolvedValueOnce(Response.json({ puuid: "fixture", gameName: "Example", tagLine: "TAG" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const partial = await request(app).get("/api/league/challenger");
+    expect(partial.headers["cache-control"]).toBe("no-store");
+    expect(partial.headers["vercel-cdn-cache-control"]).toBeUndefined();
+    const full = await request(app).get("/api/league/challenger");
+    expect(full.headers["vercel-cdn-cache-control"]).toBe("public, s-maxage=60, stale-while-revalidate=60");
+    expect(full.body[0].gameName).toBe("Example");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it("returns Riot's retry delay and pauses upstream calls until it expires", async () => {
     vi.stubEnv("RIOT_API_KEY", "test-key");
     const startedAt = Date.now();
