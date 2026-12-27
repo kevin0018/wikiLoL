@@ -583,7 +583,7 @@ main {
   content: "";
 }
 
-/* Leaderboard · ranked ladder · gold crest and compact standings */
+/* Leaderboard */
 .ladder-list {
   display: grid;
   grid-auto-rows: minmax(4.75rem, auto);
@@ -595,18 +595,34 @@ main {
 }
 
 .ladder-entry {
+  position: relative;
   display: grid;
   grid-template-columns: 2.25rem minmax(0, 1fr) 6.375rem auto auto auto;
   align-items: center;
   gap: clamp(0.4rem, 1.25vw, 1rem);
   min-width: 0;
   padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--color-rule);
   background: var(--color-paper-2);
 }
 
-.ladder-entry:not(.ladder-leader):hover {
+.ladder-entry:has(.ladder-profile:is(:hover, :focus-visible)) {
   background: var(--color-paper-3);
+}
+
+/* Stretch the profile link around the row while leaving pick tooltips independent. */
+.ladder-profile::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.ladder-profile:focus-visible {
+  outline: none;
+}
+
+.ladder-profile:focus-visible::after {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
 }
 
 .ladder-list .ladder-leader {
@@ -622,9 +638,6 @@ main {
   min-height: 15rem;
   overflow: hidden;
   padding: clamp(1rem, 2.5vw, 1.75rem);
-  border: 1px solid var(--color-rule);
-  border-top: 2px solid var(--gold);
-  background: linear-gradient(135deg, var(--color-paper-3), var(--color-paper-2) 54%, var(--color-paper));
 }
 
 .ladder-crest {
@@ -646,7 +659,7 @@ main {
 .ladder-leader .ladder-position,
 .ladder-leader .ladder-player,
 .ladder-leader .ladder-picks,
-.ladder-leader .ladder-profile {
+.ladder-leader .ladder-action {
   grid-column: 1 / -1;
 }
 
@@ -678,7 +691,6 @@ main {
 
 .ladder-leader .ladder-avatar {
   width: 3.75rem;
-  border-color: var(--gold);
 }
 
 .ladder-player strong {
@@ -739,6 +751,7 @@ main {
 
 .ladder-pick {
   position: relative;
+  z-index: 1;
   display: grid;
   flex: none;
 }
@@ -828,7 +841,7 @@ main {
   font-size: var(--text-lg);
 }
 
-.ladder-profile {
+.ladder-action {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
@@ -839,18 +852,17 @@ main {
   white-space: nowrap;
 }
 
-.ladder-profile:hover {
+.ladder-entry:has(.ladder-profile:is(:hover, :focus-visible)) .ladder-action {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.ladder-profile svg {
+.ladder-action svg {
   width: 1rem;
   height: 1rem;
 }
 
 .ladder-skeleton {
-  border: 1px solid var(--color-rule);
   background: var(--color-paper-2);
 }
 
@@ -892,12 +904,12 @@ main {
     padding-inline: var(--space-xs);
   }
 
-  .ladder-entry:not(.ladder-leader) .ladder-profile {
+  .ladder-entry:not(.ladder-leader) .ladder-action {
     justify-content: center;
     width: 100%;
   }
 
-  .ladder-entry:not(.ladder-leader) .ladder-profile span {
+  .ladder-entry:not(.ladder-leader) .ladder-action span {
     display: none;
   }
 }
