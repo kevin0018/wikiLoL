@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type {
   ChampionDetail,
   ChampionRole,
@@ -14,6 +15,7 @@ interface DataDragonImage {
 }
 
 interface DataDragonSkin {
+  id?: string;
   num: number;
   name: string;
   parentSkin?: number | string;
@@ -38,6 +40,16 @@ interface DataDragonListResponse {
 const VERSIONS_URL =
   "https://ddragon.leagueoflegends.com/api/versions.json";
 const DATA_DRAGON_URL = "https://ddragon.leagueoflegends.com/cdn";
+const COMMUNITY_DRAGON_URL = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global";
+const DESCRIPTION_TIMEOUT_MS = 1_200;
+const MAX_DESCRIPTION_CACHE_ENTRIES = 128;
+const skinMetadataSchema = z.object({
+  id: z.int().positive(),
+  skins: z.array(z.object({
+    id: z.int().positive(),
+    description: z.string().nullish(),
+  })),
+});
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const CLASSIC_CHAMPION_PREFIX = "Jade_";
 // The last 2015 patch provides the historical catalog before modern skins.
@@ -52,6 +64,21 @@ const ARCHIVED_CHAMPION_IDS: Record<string, string> = {
 
 function dataDragonText(text: string): string {
   return text.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]*>/g, "").trim();
+}
+
+function descriptionText(text: string): string {
+  return dataDragonText(text)
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim()
+    .normalize();
+}
+
+function isNumericId(id: string | undefined): id is string {
+  return typeof id === "string" && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
 }
 
 function isChroma(skin: DataDragonSkin): boolean {
@@ -76,6 +103,10 @@ function sortChampions(
 }
 
 export class DataDragonClient implements ChampionRepository {
+  private readonly descriptionCache = new Map<string, {
+    request: Promise<ReadonlyMap<string, string> | undefined>;
+    expiresAt: number;
+  }>();
   private readonly itemNameCache = new Map<string, Promise<ReadonlyMap<string, string>>>();
   private readonly classicArchiveCache = new Map<string, Promise<DataDragonChampion | undefined>>();
   private versionCache?: { value: string; expiresAt: number };
@@ -160,10 +191,15 @@ export class DataDragonClient implements ChampionRepository {
     }
     const currentId = id.slice(CLASSIC_CHAMPION_PREFIX.length);
     const archivedId = classic ? (ARCHIVED_CHAMPION_IDS[currentId] ?? currentId) : undefined;
-    const archive = archivedId ? await this.getClassicArchive(archivedId, locale) : undefined;
     const archivedSplashes = archivedId ? ARCHIVED_CLASSIC_SPLASHES.get(archivedId) : undefined;
     const officialClassicSplashes = OFFICIAL_CLASSIC_SPLASHES.get(champion.id);
     let skins = (champion.skins ?? []).filter((skin) => !isChroma(skin));
+    const [archive, descriptions] = await Promise.all([
+      archivedId ? this.getClassicArchive(archivedId, locale) : undefined,
+      skins.some((skin) => isNumericId(skin.id))
+        ? this.getSkinDescriptions(champion.key, locale, patch)
+        : undefined,
+    ]);
     if (classic) {
       const historicalNumbers = new Set(archive?.skins?.map((skin) => skin.num));
       const hasClassicBase = skins.some((skin) => CLASSIC_BASE_SKIN_NUMBERS.has(skin.num));
@@ -191,21 +227,58 @@ export class DataDragonClient implements ChampionRepository {
           }
           return left.num - right.num;
         })
-        .map((skin) => ({
-          num: skin.num,
-          name:
-            skin.name === "default" || skin.name === champion.name
-              ? locale.startsWith("es")
-                ? "Aspecto original"
-                : "Original skin"
-              : skin.name,
-          imageUrl: archivedSplashes?.includes(skin.num) &&
-            !CLASSIC_BASE_SKIN_NUMBERS.has(skin.num) &&
-            !officialClassicSplashes?.includes(skin.num)
-            ? `/images/classic/${classicSplashArchive.patch}/${archivedId}_${skin.num}.jpg`
-            : `/api/assets/skin/${champion.id}/${skin.num}.jpg`,
-        })),
+        .map((skin) => {
+          // Current and Classic can share names and numbers, but not full skin IDs.
+          const description = skin.id && descriptions?.get(skin.id);
+          return {
+            num: skin.num,
+            name:
+              skin.name === "default" || skin.name === champion.name
+                ? locale.startsWith("es")
+                  ? "Aspecto original"
+                  : "Original skin"
+                : skin.name,
+            ...(description && { description }),
+            imageUrl: archivedSplashes?.includes(skin.num) &&
+              !CLASSIC_BASE_SKIN_NUMBERS.has(skin.num) &&
+              !officialClassicSplashes?.includes(skin.num)
+              ? `/images/classic/${classicSplashArchive.patch}/${archivedId}_${skin.num}.jpg`
+              : `/api/assets/skin/${champion.id}/${skin.num}.jpg`,
+          };
+        }),
     };
+  }
+
+  private getSkinDescriptions(championKey: string, locale: string, patch: string) {
+    if (!isNumericId(championKey) || (locale !== "es_ES" && locale !== "en_US")) return;
+    const language = locale === "es_ES" ? "es_es" : "default";
+    const key = `${patch}:${locale}:${championKey}`;
+    const cached = this.descriptionCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return cached.request;
+    this.descriptionCache.delete(key);
+    if (this.descriptionCache.size >= MAX_DESCRIPTION_CACHE_ENTRIES) {
+      const oldest = this.descriptionCache.keys().next();
+      if (!oldest.done) this.descriptionCache.delete(oldest.value);
+    }
+
+    const request = fetchJson(
+      `${COMMUNITY_DRAGON_URL}/${language}/v1/champions/${championKey}.json`,
+      { signal: AbortSignal.timeout(DESCRIPTION_TIMEOUT_MS) },
+      skinMetadataSchema.refine(({ id }) => String(id) === championKey),
+    ).then(({ skins }) => {
+      const descriptions = new Map<string, string>();
+      for (const skin of skins) {
+        if (!skin.description) continue;
+        const text = descriptionText(skin.description);
+        if (text) descriptions.set(String(skin.id), text);
+      }
+      return descriptions;
+    }).catch(() => {
+      if (this.descriptionCache.get(key)?.request === request) this.descriptionCache.delete(key);
+      return undefined;
+    });
+    this.descriptionCache.set(key, { request, expiresAt: Date.now() + CACHE_TTL_MS });
+    return request;
   }
 
   private getClassicArchive(archivedId: string, locale: string): Promise<DataDragonChampion | undefined> {

@@ -38,6 +38,7 @@ export const championSkinSchema = z.object({
   num: z.number().int().nonnegative(),
   name: z.string(),
   imageUrl: z.string(),
+  description: z.string().trim().min(1).optional(),
 });
 
 export const championSummarySchema = z.object({
