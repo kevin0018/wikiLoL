@@ -4,6 +4,7 @@ export async function fetchJson<T>(
   url: string,
   init?: RequestInit,
   schema?: ZodType<T>,
+  onSuccessHeaders?: (headers: Headers) => void,
 ): Promise<T> {
   const response = await fetch(url, init);
 
@@ -12,6 +13,7 @@ export async function fetchJson<T>(
     throw new UpstreamError(response.status, detail, response.headers.get("Retry-After"));
   }
 
+  onSuccessHeaders?.(response.headers);
   const payload: unknown = await response.json();
   if (!schema) {
     return payload as T;

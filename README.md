@@ -189,6 +189,15 @@ Account and league routes share a limit of 30 requests per IP per minute per
 backend instance. When Riot responds with `429`, the instance pauses requests
 to that Riot host for the time specified by `Retry-After`.
 
+The Vercel CDN can reuse complete player and standings responses for 60 seconds
+and serve them for another 60 seconds during revalidation. Each warm instance
+coalesces identical Riot calls and keeps up to 512 validated responses. A single
+rolling budget allows 18 calls per second and 95 per two minutes across all
+hosts. Short bursts wait up to 2.5 seconds per call. Longer waits return
+`429` with `Retry-After` and the UI skips automatic retries. Riot application
+counters can pause a host at 95% usage. Separate instances can race before
+those counters arrive, so this is not a distributed quota guarantee.
+
 ## Legal notice
 
 League of Legends, its characters, images, and related data are property of

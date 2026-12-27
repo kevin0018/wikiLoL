@@ -17,10 +17,14 @@ import type { DataDragonLocale } from "../i18n/I18nProvider";
 const apiBaseUrl = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(public readonly status: number, message: string, public readonly retryAfterSeconds = 0) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+export function shouldRetryQuery(failures: number, error: Error) {
+  return failures < 1 && !(error instanceof ApiError && error.status === 429);
 }
 
 async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
@@ -35,7 +39,8 @@ async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
       typeof body.error === "string"
         ? body.error
         : "The request could not be completed.";
-    throw new ApiError(response.status, message);
+    const seconds = Number(response.headers.get("Retry-After"));
+    throw new ApiError(response.status, message, Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 0);
   }
 
   return schema.parse(await response.json());

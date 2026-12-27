@@ -194,6 +194,16 @@ Las rutas de cuenta y liga comparten un límite de 30 peticiones por IP y minuto
 en cada instancia del backend. Si Riot devuelve `429`, la instancia pausa
 las llamadas a ese host durante el tiempo indicado en `Retry-After`.
 
+La CDN de Vercel puede reutilizar respuestas completas de perfiles y clasificación
+durante 60 segundos y servirlas otros 60 mientras las revalida. Cada instancia
+agrupa peticiones idénticas a Riot y guarda hasta 512 respuestas validadas.
+Todas las rutas comparten un máximo de 18 llamadas por segundo y 95 cada dos
+minutos en ventanas móviles. Las ráfagas esperan hasta 2,5 segundos por llamada.
+Para esperas mayores, la API devuelve `429` con `Retry-After` y la interfaz evita
+reintentos automáticos. Los contadores de Riot permiten pausar un host al llegar
+al 95 % de uso. Varias instancias pueden enviar solicitudes antes de recibir esos
+contadores, por lo que el límite global entre instancias no está garantizado.
+
 ## Aviso legal
 
 League of Legends, sus personajes, imágenes y datos relacionados son propiedad

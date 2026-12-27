@@ -62,7 +62,7 @@ const localeSchema = z.enum(["en_US", "es_ES"]);
 const localeQuerySchema = z.object({
   locale: localeSchema.default("es_ES"),
 });
-const playerCacheControl = "public, s-maxage=60";
+const playerCacheControl = "public, s-maxage=60, stale-while-revalidate=60";
 const championCacheControl = "public, s-maxage=3600, stale-while-revalidate=300";
 
 apiRouter.get("/meta", async (_request, response) => {
@@ -179,15 +179,15 @@ apiRouter.get("/league/challenger", async (request, response) => {
       count: z.coerce.number().int().min(1).max(10).default(5),
     })
     .parse(request.query);
-  response.json(
-    await getChallengerLeague.execute(
-      new GetChallengerLeagueQuery(
-        Region.from(query.region),
-        QueueType.from(query.queue),
-        query.count,
-      ),
-    ),
+  const standings = await getChallengerLeague.execute(
+    new GetChallengerLeagueQuery(Region.from(query.region), QueueType.from(query.queue), query.count),
   );
+  if (standings.every((player) => player.gameName && player.tagLine && player.iconUrl)) {
+    response.set("Vercel-CDN-Cache-Control", playerCacheControl);
+  } else {
+    response.set("Cache-Control", "no-store");
+  }
+  response.json(standings);
 });
 
 apiRouter.get("/league/challenger/picks", async (request, response) => {
@@ -202,6 +202,8 @@ apiRouter.get("/league/challenger/picks", async (request, response) => {
   if (Object.values(picks).every((player) => player !== null)) {
     response.set("Cache-Control", "public, max-age=60");
     response.set("Vercel-CDN-Cache-Control", `public, s-maxage=${CHALLENGER_PICKS_TTL_SECONDS}`);
+  } else {
+    response.set("Cache-Control", "no-store");
   }
   response.json(picks);
 });
