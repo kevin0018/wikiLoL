@@ -4,35 +4,58 @@
 
 [![CI](https://github.com/kevin0018/wikiLoL/actions/workflows/ci.yml/badge.svg)](https://github.com/kevin0018/wikiLoL/actions/workflows/ci.yml)
 
-A full-stack League of Legends application for exploring and comparing player
-profiles, ranks, champion masteries, and champion data.
+Explore League of Legends champions across two eras, review a player's last
+20 games or compare two Riot IDs across regions. The interface supports
+English and Spanish and remembers your language choice.
 
-[Live demo](https://wiki-lol-k.vercel.app/) ·
+[Open wikiLoL](https://wiki-lol-k.vercel.app/) ·
+[Champion archive](https://wiki-lol-k.vercel.app/champions) ·
+[Compare players](https://wiki-lol-k.vercel.app/compare) ·
 [Riot Developer Portal](https://developer.riotgames.com/apis)
 
-[![Kaori's ranked profile and recent match history](./docs/wikiLoL-profile-en.jpg)](https://wiki-lol-k.vercel.app/account?gameName=Kaori&tagLine=EUW33&region=EUW)
+[![Ekko’s panoramic gallery with his biography and a strip of selectable skins](./docs/wikiLoL-gallery-en.jpg)](https://wiki-lol-k.vercel.app/champions/Ekko)
 
-## Highlights
+## Current and LoL Classic
 
-- Look up a Riot ID to view its level, ranked standings, and champion masteries.
-- Browse match history 20 games at a time with items, farm, kill participation,
-  and multikill badges. Open a game to see both teams' scoreboards, damage,
-  gold, and farm.
-- Compare up to 20 recent games across all queues. KDA uses combined totals,
-  CS/min uses total farm over minutes with known farm, and kill participation
-  averages reported percentages. Win rate change compares the newest half
-  with the preceding equal sample (at least three games each), in percentage
-  points. Champions rank by wins, then fewer losses. Unassigned games stay
-  separate from the five roles.
-- Compare two players—even across different regions—through a shareable URL.
-- Browse the current and LoL Classic champion rosters, filter them by role, and
-  explore their skin galleries. In Classic, read archived champion lore in an
-  illustrated book and view historical splash art.
-- Use the interface in English or Spanish, with browser-language detection and
-  a persisted manual preference.
-- Check the EUW Challenger leaderboard directly from the home page.
+Open [Ekko](https://wiki-lol-k.vercel.app/champions/Ekko) and drag the thumbnail
+strip, swipe through the artwork or use the arrow keys. The caption follows the
+selected skin. When a skin has no story of its own, the gallery shows the
+champion’s biography.
 
-[![Ahri's illustrated lore book in LoL Classic](./docs/wikiLoL-classic-en.jpg)](https://wiki-lol-k.vercel.app/champions/Jade_Ahri)
+| [Aatrox · Current](https://wiki-lol-k.vercel.app/champions/Aatrox) | [Ahri · LoL Classic](https://wiki-lol-k.vercel.app/champions/Jade_Ahri) |
+| --- | --- |
+| [![Aatrox’s original skin in the expanded viewer](./docs/wikiLoL-viewer-en.jpg)](./docs/wikiLoL-viewer-en.jpg) | [![Ahri’s illustrated book open to the first two pages](./docs/wikiLoL-classic-en.jpg)](./docs/wikiLoL-classic-en.jpg) |
+| **Expand image** shows the full illustration. Aatrox’s original skin loads Riot’s 1920 × 1080 artwork on demand. | **Open book** lets you turn the pages of Ahri’s archived story. The book is exclusive to Classic champions with archived lore. |
+
+## Player profiles and comparisons
+
+Enter a Riot ID and region on the [home page](https://wiki-lol-k.vercel.app/)
+or open a player’s card on the EUW Challenger leaderboard. The profile brings
+together rank, champion mastery, results by role and recent matches. Open a
+match to see both teams’ items, damage, gold and farm.
+
+[![Demo profile with the last 20 results, win rate, KDA, CS per minute and match history](./docs/wikiLoL-profile-en.jpg)](./docs/wikiLoL-profile-en.jpg)
+
+[Compare two players](https://wiki-lol-k.vercel.app/compare) side by side and
+share the result by URL. The profile and comparison screenshots use fictional
+players and match data in the published interface.
+
+<details>
+<summary>View the EUW and KR comparison and how the statistics are calculated</summary>
+
+![Alpha and Bravo compared across regions with win rates and champion masteries](./docs/wikiLoL-compare-en.jpg)
+
+- The summary uses up to 20 recent matches across all queues. Paging through
+  older results leaves that sample unchanged.
+- KDA uses combined totals. CS per minute divides recorded farm by the minutes
+  played in those games. Kill participation averages the reported percentages.
+- The trend compares the newest half of the sample with the preceding equal
+  number of matches. It shows the win rate change in percentage points when
+  each group has at least three games.
+- The best champions rank by wins, then fewer losses. Matches without an
+  assigned role appear separately.
+
+</details>
 
 ## Architecture
 
