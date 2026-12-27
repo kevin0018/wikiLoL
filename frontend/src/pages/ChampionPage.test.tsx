@@ -128,6 +128,14 @@ it("does not repeat matching Classic lore in a book or notes, even with differen
   expect(screen.queryByRole("button", { name: /Champion story/ })).toBeNull();
 });
 
+it("renders fallback biography markup as text with line breaks", async () => {
+  await visit({ ...champion, lore: "<p>First &amp; second.<br/>Third.</p>" });
+  const text = screen.getByText("First & second. Third.");
+  expect(text.textContent).toBe("First & second.\nThird.");
+  expect(text.closest(".skin-description")).toBeTruthy();
+  expect(document.querySelector(".champion-story")).toBeNull();
+});
+
 it("keeps the painted art and description together and ignores superseded decodes", async () => {
   await visit(champion);
   const next = screen.getByRole("button", { name: "Next skin" });
