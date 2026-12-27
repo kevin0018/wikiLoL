@@ -1321,7 +1321,8 @@ main {
 .page.champion-page {
   --scene-gutter: max(var(--page-gutter), (100% - 88rem) / 2 + var(--page-gutter));
   width: 100%;
-  padding: 0 0 clamp(2.5rem, 5vw, 5rem);
+  min-height: 0;
+  padding: 0 0 clamp(1.25rem, 2vw, 2rem);
 }
 
 .champion-context,
