@@ -40,6 +40,19 @@ describe("skin descriptions", () => {
     return { client: new DataDragonClient(), community };
   }
 
+  it("only offers verified viewer art for the matching champion and skin", async () => {
+    const { client } = fixture({
+      ...champion, id: "Aatrox", key: "266", name: "Aatrox",
+      skins: [{ id: "266000", num: 0, name: "default" }, { id: "266001", num: 1, name: "Justicar Aatrox" }],
+    });
+    const result = championDetailSchema.parse(await client.getChampion("Aatrox", "en_US"));
+    expect(result.skins[0]).toMatchObject({
+      imageUrl: "/api/assets/skin/Aatrox/0.jpg",
+      viewerImageUrl: "/api/assets/skin/Aatrox/0.jpg?variant=viewer",
+    });
+    expect(result.skins[1]).not.toHaveProperty("viewerImageUrl");
+  });
+
   it("keeps exact skin text separate from the biography, even when both sources agree", async () => {
     const { client, community } = fixture();
     const result = championDetailSchema.parse(await client.getChampion("Darius", "en_US"));

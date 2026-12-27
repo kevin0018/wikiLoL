@@ -2,7 +2,7 @@ import type { ChampionSkin } from "@wikilol/contracts";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
-import { ChevronIcon, CloseIcon, DownloadIcon, ExpandIcon } from "./Icons";
+import { ChevronIcon, CloseIcon, DownloadIcon, ExpandIcon, ThumbnailsIcon } from "./Icons";
 
 interface GalleryProps {
   championId: string;
@@ -95,16 +95,15 @@ export function SkinGallery({ championId, championName, skins, children, display
   );
 }
 
-function SkinTitle({ skins, skin, id, announce = true }: {
+function SkinTitle({ skins, skin, announce = true }: {
   skins: ChampionSkin[];
   skin: ChampionSkin;
-  id?: string;
   announce?: boolean;
 }) {
   // Stack the other titles invisibly so wrapping never shifts the controls.
   return (
     <div className="skin-title">
-      <h2 id={id} aria-live={announce ? "polite" : "off"}>{skin.name}</h2>
+      <h2 aria-live={announce ? "polite" : "off"}>{skin.name}</h2>
       {skins.map((item) => item.num !== skin.num && (
         <span key={item.num} aria-hidden="true">{item.name}</span>
       ))}
@@ -112,17 +111,20 @@ function SkinTitle({ skins, skin, id, announce = true }: {
   );
 }
 
-function SkinStage({ children, move, viewer = false }: {
+function SkinStage({ children, move, onBackdropClick }: {
   children: ReactNode;
   move: (direction: number) => void;
-  viewer?: boolean;
+  onBackdropClick?: () => void;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
 
   return (
     <div
-      className={viewer ? "skin-viewer-stage" : "skin-stage"}
+      className={onBackdropClick ? "skin-viewer-stage" : "skin-stage"}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onBackdropClick?.();
+      }}
       onPointerDown={() => { swiped.current = false; }}
       onTouchStart={({ touches }) => {
         swiped.current = false;
@@ -162,6 +164,7 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [showThumbnails, setShowThumbnails] = useState(false);
   const [loadedAsset, setLoadedAsset] = useState<{ imageUrl: string; downloadUrl: string | null }>();
 
   useEffect(() => {
@@ -178,8 +181,20 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
   }, []);
 
   function dismiss() {
-    dialogRef.current?.close();
-    onClose();
+    const dialog = dialogRef.current;
+    if (!dialog?.open || dialog.dataset.closing) return;
+    dialog.dataset.closing = "true";
+    const finish = () => {
+      if (!dialog.open) return;
+      dialog.close();
+      onClose();
+    };
+    // Keep focus trapped until the fade ends. Reduced motion closes immediately.
+    const fade = dialog.getAnimations?.().find(
+      (animation) => "transitionProperty" in animation && animation.transitionProperty === "opacity",
+    );
+    if (fade) void fade.finished.then(finish, finish);
+    else finish();
   }
 
   const skin = skins[index];
@@ -202,44 +217,56 @@ function SkinViewer({ championId, championName, skins, index, select, move, onCl
         if (event.target === event.currentTarget) dismiss();
       }}
     >
-      <div className="skin-viewer-content">
-        <header className="skin-viewer-bar">
-          <div>
-            <span className="utility-label">{championName}</span>
-            <SkinTitle id={titleId} skins={skins} skin={displayed ?? skin} />
-          </div>
-          <a
-            className="skin-viewer-action"
-            role="link"
-            tabIndex={downloadUrl ? 0 : -1}
-            aria-disabled={!downloadUrl || undefined}
-            href={downloadUrl ?? undefined}
-            download={`${championId}-${skin.num}.jpg`}
-            aria-label={t("champion.download")}
-          >
-            <DownloadIcon />
-            <span>{t("champion.download")}</span>
-          </a>
+      <SkinStage move={move} onBackdropClick={dismiss}>
+        <SkinArtwork
+          skin={skin}
+          championName={championName}
+          onSourceChange={(downloadUrl) => setLoadedAsset({ imageUrl: skin.imageUrl, downloadUrl })}
+        />
+      </SkinStage>
+      <div className="skin-viewer-actions">
+        {skins.length > 1 && (
           <button
             className="skin-viewer-action"
             type="button"
-            ref={closeRef}
-            aria-label={t("champion.close")}
-            onClick={dismiss}
+            aria-label={t("champion.viewerSelect")}
+            title={t("champion.viewerSelect")}
+            aria-expanded={showThumbnails}
+            onClick={() => setShowThumbnails((visible) => !visible)}
           >
-            <CloseIcon />
-            <span>{t("champion.close")}</span>
+            <ThumbnailsIcon />
           </button>
-        </header>
-        <SkinStage viewer move={move}>
-          <SkinArtwork
-            skin={skin}
-            championName={championName}
-            onSourceChange={(downloadUrl) => setLoadedAsset({ imageUrl: skin.imageUrl, downloadUrl })}
-          />
-        </SkinStage>
+        )}
+        <a
+          className="skin-viewer-action"
+          role="link"
+          tabIndex={downloadUrl ? 0 : -1}
+          aria-disabled={!downloadUrl || undefined}
+          href={downloadUrl ?? undefined}
+          download={`${championId}-${skin.num}.jpg`}
+          aria-label={t("champion.download")}
+          title={t("champion.download")}
+        >
+          <DownloadIcon />
+        </a>
+        <button
+          className="skin-viewer-action"
+          type="button"
+          ref={closeRef}
+          aria-label={t("champion.close")}
+          title={t("champion.close")}
+          onClick={dismiss}
+        >
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="skin-viewer-caption">
+        <div className="skin-viewer-label">
+          <span className="utility-label">{championName}</span>
+          <h2 id={titleId} aria-live="polite">{(displayed ?? skin).name}</h2>
+        </div>
         <SkinNavigation index={index} total={skins.length} move={move} />
-        {skins.length > 1 && <SkinFilmstrip skins={skins} index={index} select={select} viewer />}
+        {showThumbnails && skins.length > 1 && <SkinFilmstrip skins={skins} index={index} select={select} viewer />}
       </div>
     </dialog>
   );
@@ -281,6 +308,7 @@ function SkinArtwork({ skin, championName, panoramic = false, onSourceChange }: 
 }) {
   const { t } = useI18n();
   const reduceMotion = useReducedMotion();
+  const viewerImageUrl = !panoramic && skin.viewerImageUrl !== skin.imageUrl ? skin.viewerImageUrl : undefined;
   const [layers, setLayers] = useState<ArtworkLayer[]>([
     { id: 0, imageUrl: skin.imageUrl, attempt: 0, status: "loading" },
   ]);
@@ -295,15 +323,28 @@ function SkinArtwork({ skin, championName, panoramic = false, onSourceChange }: 
     ]);
   }
 
-  if (current.imageUrl !== skin.imageUrl) requestImage(0);
+  if (current.imageUrl !== skin.imageUrl && current.imageUrl !== viewerImageUrl) requestImage(0);
 
   function finish(source: string | null) {
+    // Keep the decoded original and its download if the optional larger rendition fails.
+    if (!source && current.imageUrl === viewerImageUrl) {
+      setLayers((stack) => stack.slice(0, -1));
+      return;
+    }
     const updated: ArtworkLayer = { ...current, status: source ? "ready" : "failed" };
-    setLayers((stack) => source && reduceMotion ? [updated] : [...stack.slice(0, -1), updated]);
+    setLayers((stack) => {
+      const painted = source && reduceMotion ? [updated] : [...stack.slice(0, -1), updated];
+      if (!source || !viewerImageUrl || current.imageUrl === viewerImageUrl) return painted;
+      return [...painted, { id: current.id + 1, imageUrl: viewerImageUrl, attempt: 0, status: "loading" }];
+    });
     onSourceChange(source);
   }
 
   async function reveal(image: HTMLImageElement, source: string) {
+    // Match the hit area to the uncut image. The surrounding matte dismisses the viewer.
+    if (!panoramic && image.naturalHeight) {
+      image.style.setProperty("--artwork-ratio", String(image.naturalWidth / image.naturalHeight));
+    }
     // A cached resource can still be waiting for its decoded pixels.
     try {
       if (image.decode) await image.decode();
@@ -327,7 +368,7 @@ function SkinArtwork({ skin, championName, panoramic = false, onSourceChange }: 
             aria-hidden={layer !== current || undefined}
             onAnimationEnd={() => setLayers((stack) => stack.filter((item) => item.id >= layer.id))}
           >
-            {panoramic && <img className="splash-bleed" src={source} alt="" draggable={false} />}
+            <img className="splash-bleed" src={source} alt="" draggable={false} />
             <img
               className="skin-artwork"
               src={source}

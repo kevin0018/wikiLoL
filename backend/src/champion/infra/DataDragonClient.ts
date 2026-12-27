@@ -9,6 +9,7 @@ import type { ChampionRepository } from "../domain/repository/ChampionRepository
 import { fetchJson, UpstreamError } from "../../shared/http.js";
 import classicSplashArchive from "./classicSplashArchive.json" with { type: "json" };
 import classicSplashSources from "./classicSplashSources.json" with { type: "json" };
+import { viewerSplash } from "./viewerSplashes.js";
 
 interface DataDragonImage {
   full: string;
@@ -230,6 +231,11 @@ export class DataDragonClient implements ChampionRepository {
         .map((skin) => {
           // Current and Classic can share names and numbers, but not full skin IDs.
           const description = skin.id && descriptions?.get(skin.id);
+          const imageUrl = archivedSplashes?.includes(skin.num) &&
+            !CLASSIC_BASE_SKIN_NUMBERS.has(skin.num) &&
+            !officialClassicSplashes?.includes(skin.num)
+            ? `/images/classic/${classicSplashArchive.patch}/${archivedId}_${skin.num}.jpg`
+            : `/api/assets/skin/${champion.id}/${skin.num}.jpg`;
           return {
             num: skin.num,
             name:
@@ -239,11 +245,8 @@ export class DataDragonClient implements ChampionRepository {
                   : "Original skin"
                 : skin.name,
             ...(description && { description }),
-            imageUrl: archivedSplashes?.includes(skin.num) &&
-              !CLASSIC_BASE_SKIN_NUMBERS.has(skin.num) &&
-              !officialClassicSplashes?.includes(skin.num)
-              ? `/images/classic/${classicSplashArchive.patch}/${archivedId}_${skin.num}.jpg`
-              : `/api/assets/skin/${champion.id}/${skin.num}.jpg`,
+            imageUrl,
+            ...(viewerSplash(champion.id, skin.num) && { viewerImageUrl: `${imageUrl}?variant=viewer` }),
           };
         }),
     };

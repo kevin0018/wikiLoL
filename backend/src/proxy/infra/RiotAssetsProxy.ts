@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import { Router } from "express";
+import { viewerSplash } from "../../champion/infra/viewerSplashes.js";
 import {
   dataDragonClient,
   isClassicChampion,
@@ -22,6 +23,10 @@ assetsRouter.get(
   "/skin/:championName/:skinNum.jpg",
   async (request, response) => {
     const { championName, skinNum } = request.params;
+    if (request.query.variant === "viewer") {
+      const source = viewerSplash(championName, skinNum);
+      if (source) return proxyAsset(source, "image/jpeg", response);
+    }
     const classic = isClassicChampion(championName);
     const mode = classic ? "/mode/classic" : "";
     const fallback = !classic && /^[a-z0-9]+$/i.test(championName) && /^\d+$/.test(skinNum)
@@ -84,13 +89,10 @@ async function proxyAsset(
   if (fallbackUrl && (!upstream?.ok || !upstream.body || !upstream.headers.get("content-type")?.startsWith("image/jpeg"))) {
     await upstream?.body?.cancel();
     upstream = await fetch(fallbackUrl).catch(() => null);
-    if (upstream?.ok && !upstream.headers.get("content-type")?.startsWith("image/jpeg")) {
-      await upstream.body?.cancel();
-      upstream = null;
-    }
   }
 
-  if (!upstream?.ok || !upstream.body) {
+  if (!upstream?.ok || !upstream.body ||
+    (contentType === "image/jpeg" && !upstream.headers.get("content-type")?.startsWith(contentType))) {
     await upstream?.body?.cancel();
     response.set("Cache-Control", "no-store").status(404).json({ error: "Asset no encontrado." });
     return;

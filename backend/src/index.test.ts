@@ -9,6 +9,32 @@ describe("API", () => {
     vi.restoreAllMocks();
   });
 
+  it("streams the larger Riot original only for the selected viewer variant", async () => {
+    const jpeg = Buffer.from([255, 216, 255, 217]);
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(jpeg, { headers: { "Content-Type": "image/jpeg" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const path = "/api/assets/skin/Aatrox/0.jpg";
+    await request(app).get(path).expect(200);
+    const expanded = await request(app).get(path + "?variant=viewer").expect(200);
+    expect(expanded.body).toEqual(jpeg);
+    expect(expanded.headers["cache-control"]).toContain("max-age=86400");
+    await request(app).get("/api/assets/skin/Jade_Aatrox/301.jpg?variant=viewer").expect(200);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Aatrox_0.jpg",
+      expect.stringMatching(/^https:\/\/cmsassets\.rgpub\.io\/.*-1920x1080\.jpg\?/),
+      "https://ddragon.leagueoflegends.com/cdn/img/mode/classic/champion/splash/Jade_Aatrox_301.jpg",
+    ]);
+  });
+
+  it("does not cache an invalid larger image or refetch the already displayed original", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response("Unavailable"));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await request(app).get("/api/assets/skin/Aatrox/0.jpg?variant=viewer");
+    expect(response.status).toBe(404);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the secondary splash source when Riot cannot serve the requested skin", async () => {
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 404 }))

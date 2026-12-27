@@ -91,6 +91,40 @@ it("keeps a single thumbnail tab stop and shares selection and focus with the vi
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/champions/Garen?locale=en_US");
 });
 
+it.each(["Garen", "Jade_Garen"])("opens the selected art and keeps the viewer strip optional for %s", async (id) => {
+  await visit({ ...champion, id });
+  fireEvent.click(screen.getByRole("button", { name: "Rugged Garen" }));
+  const expand = screen.getByRole("button", { name: "Expand Rugged Garen image" });
+  fireEvent.click(expand);
+  const viewer = within(screen.getByRole("dialog", { name: "Rugged Garen" }));
+  const art = viewer.getByRole("img", { name: "Rugged Garen for Garen" });
+  expect(art.getAttribute("src")).toBe("/rugged.jpg");
+  expect(document.activeElement).toBe(viewer.getByRole("button", { name: "Close" }));
+  const toggle = viewer.getByRole("button", { name: "Select skin in viewer", expanded: false });
+  expect(viewer.queryByRole("group")).toBeNull();
+  fireEvent.click(art);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  const strip = within(viewer.getByRole("group", { name: "Select skin in viewer" }));
+  expect(strip.getByRole("button", { name: "Rugged Garen" }).getAttribute("aria-current")).toBe("true");
+  fireEvent.click(strip.getByRole("button", { name: "Desert Trooper Garen" }));
+  fireEvent.click(toggle);
+  expect(viewer.queryByRole("group")).toBeNull();
+  const selected = viewer.getByRole("img", { name: "Desert Trooper Garen for Garen" });
+  fireEvent.load(selected);
+  expect(viewer.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/desert.jpg");
+  fireEvent.click(selected.closest(".skin-viewer-stage")!);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(expand);
+  expect(expand.getAttribute("aria-label")).toBe("Expand Desert Trooper Garen image");
+  expect(document.body.style.overflow).toBe("");
+  fireEvent.click(expand);
+  expect(screen.getByRole("dialog", { name: "Desert Trooper Garen" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 it("shows one biography for Original and Lord Darius and keeps a distinct skin story separate", async () => {
   const biography = "A biography of Darius.";
   await visit({
@@ -267,6 +301,48 @@ it("keeps the painted art and description together and ignores superseded decode
   expect(desert.isConnected).toBe(false);
 });
 
+it("loads larger artwork only in the viewer and discards a late upgrade after navigation", async () => {
+  const larger = "/api/assets/skin/Aatrox/0.jpg?variant=viewer";
+  await visit({ ...champion, skins: [{ ...champion.skins[0]!, viewerImageUrl: larger }, champion.skins[1]!] });
+  fireEvent.load(screen.getByRole("img", { name: /Original skin/ }));
+  expect(document.querySelector(`img[src="${larger}"]`)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Expand Original skin image" }));
+  const viewer = within(screen.getByRole("dialog"));
+  const link = viewer.getByRole("link", { name: "Download" });
+  const original = viewer.getByRole("img");
+  fireEvent.load(original);
+  const upgrade = viewer.getByRole("img");
+  expect(upgrade.getAttribute("src")).toBe(larger);
+  expect(original.isConnected).toBe(true);
+  expect(link.getAttribute("href")).toBe("/original.jpg");
+  let release!: () => void;
+  const decoding = new Promise<void>((resolve) => { release = resolve; });
+  Object.defineProperty(upgrade, "decode", { value: () => decoding });
+  fireEvent.load(upgrade);
+  fireEvent.click(viewer.getByRole("button", { name: "Next skin" }));
+  expect(upgrade.isConnected).toBe(false);
+  fireEvent.load(viewer.getByRole("img"));
+  await act(async () => { release(); await decoding; });
+  expect(link.getAttribute("href")).toBe("/desert.jpg");
+  fireEvent.click(viewer.getByRole("button", { name: "Previous skin" }));
+  fireEvent.load(viewer.getByRole("img"));
+  fireEvent.load(viewer.getByRole("img"));
+  expect(link.getAttribute("href")).toBe(larger);
+  expect(viewer.getByRole("heading").textContent).toBe("Original skin");
+});
+
+it("keeps the original and its download if the viewer upgrade fails", async () => {
+  await visit({ ...champion, skins: [{ ...champion.skins[0]!, viewerImageUrl: "/api/assets/skin/large.jpg" }] });
+  fireEvent.click(screen.getByRole("button", { name: "Expand Original skin image" }));
+  const viewer = within(screen.getByRole("dialog"));
+  const original = viewer.getByRole("img");
+  fireEvent.load(original);
+  fireEvent.error(viewer.getByRole("img"));
+  expect(viewer.getByRole("img")).toBe(original);
+  expect(viewer.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/original.jpg");
+  expect(viewer.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 it("recovers from undecodable art without offering a broken download", async () => {
   await visit(champion);
   fireEvent.click(screen.getByRole("button", { name: "Expand Original skin image" }));
@@ -356,6 +432,8 @@ it("preserves the Spanish Classic book, archive route and original asset after a
   fireEvent.click(within(book).getByRole("button", { name: "Cerrar libro" }));
   fireEvent.click(screen.getByRole("button", { name: "Ampliar imagen de Garen tipo duro" }));
   const viewer = within(screen.getByRole("dialog", { name: "Garen tipo duro" }));
+  expect(viewer.queryByRole("button", { name: "Seleccionar aspecto en el visor" })).toBeNull();
+  expect(viewer.queryByRole("button", { name: "Aspecto siguiente" })).toBeNull();
   fireEvent.error(viewer.getByRole("img"));
   expect(viewer.getByRole("link", { name: "Descargar" }).getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(viewer.getByRole("button", { name: "Reintentar" }));
