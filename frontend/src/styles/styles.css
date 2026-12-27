@@ -2486,6 +2486,7 @@ body:has(.lore-book[open]) {
 
 .skin-strip {
   display: flex;
+  user-select: none;
   min-width: 0;
   gap: 0.55rem;
   overflow-x: auto;
@@ -2494,6 +2495,11 @@ body:has(.lore-book[open]) {
   scrollbar-color: var(--line) transparent;
   scrollbar-width: thin;
 }
+
+.skin-strip[data-scrollable],
+.skin-strip[data-scrollable] .skin-thumbnail { cursor: grab; }
+.skin-strip[data-dragging],
+.skin-strip[data-dragging] .skin-thumbnail { cursor: grabbing; }
 
 .skins-section > .skin-strip {
   justify-content: safe center;

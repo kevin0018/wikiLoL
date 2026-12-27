@@ -177,6 +177,35 @@ it("recovers from undecodable art without offering a broken download", async () 
   expect(link.getAttribute("href")).toBe("/original.jpg?retry=1");
 });
 
+it("distinguishes mouse dragging from clicks and leaves touch scrolling and keys alone", async () => {
+  await visit(champion);
+  const strip = screen.getByRole("group", { name: "Select skin" });
+  const [first, second, third] = within(strip).getAllByRole("button");
+  Object.defineProperties(strip, { clientWidth: { value: 120 }, scrollWidth: { value: 300 } });
+  const capture = vi.fn();
+  Object.defineProperty(second!, "setPointerCapture", { value: capture });
+  const mouse = { button: 0, pointerType: "mouse", pointerId: 1, clientX: 90 };
+  fireEvent.pointerDown(second!, mouse);
+  fireEvent.pointerMove(second!, { ...mouse, clientX: 40 });
+  expect(strip.scrollLeft).toBe(50);
+  expect(strip.dataset.dragging).toBe("true");
+  fireEvent.pointerUp(second!, mouse);
+  fireEvent.click(second!, { detail: 1 });
+  expect(first!.getAttribute("aria-current")).toBe("true");
+  expect(strip.dataset.dragging).toBeUndefined();
+  fireEvent.pointerDown(second!, mouse);
+  fireEvent.pointerMove(second!, { ...mouse, clientX: 87 });
+  fireEvent.pointerUp(second!, mouse);
+  fireEvent.click(second!, { detail: 1 });
+  expect(second!.getAttribute("aria-current")).toBe("true");
+  fireEvent.pointerDown(second!, { ...mouse, pointerType: "touch" });
+  fireEvent.pointerMove(second!, { ...mouse, pointerType: "touch", clientX: 12 });
+  expect(capture).toHaveBeenCalledTimes(2);
+  expect(strip.scrollLeft).toBe(50);
+  fireEvent.keyDown(second!, { key: "ArrowRight" });
+  expect(third!.getAttribute("aria-current")).toBe("true");
+});
+
 it("distinguishes horizontal swipes from scrolling, pinch gestures and taps", async () => {
   await visit(champion);
   const expand = screen.getByRole("button", { name: "Expand Original skin image" });

@@ -1,6 +1,6 @@
 import type { ChampionSkin } from "@wikilol/contracts";
 import { useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { ChevronIcon, CloseIcon, DownloadIcon, ExpandIcon } from "./Icons";
 
@@ -351,6 +351,8 @@ function SkinArtwork({ skin, championName, panoramic = false, onSourceChange }: 
   );
 }
 
+const DRAG_THRESHOLD = 6;
+
 function SkinFilmstrip({ skins, index, select, viewer = false }: {
   skins: ChampionSkin[];
   index: number;
@@ -361,6 +363,38 @@ function SkinFilmstrip({ skins, index, select, viewer = false }: {
   const reduceMotion = useReducedMotion();
   const stripRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+  const press = useRef<{ pointerId: number; x: number; offset: number } | null>(null);
+  const dragged = useRef(false);
+  const [scrollable, setScrollable] = useState(false);
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    dragged.current = false;
+    const strip = event.currentTarget;
+    if (event.pointerType !== "mouse" || event.button !== 0 || strip.scrollWidth <= strip.clientWidth) return;
+    press.current = { pointerId: event.pointerId, x: event.clientX, offset: strip.scrollLeft };
+    // Capture on the pressed button so a short click still reaches it.
+    const target = event.target instanceof Element ? event.target.closest("button") : null;
+    (target ?? strip).setPointerCapture(event.pointerId);
+  }
+
+  function drag(event: PointerEvent<HTMLDivElement>) {
+    const start = press.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    if (!dragged.current && Math.abs(dx) < DRAG_THRESHOLD) return;
+    dragged.current = true;
+    event.currentTarget.dataset.dragging = "true";
+    event.currentTarget.scrollLeft = start.offset - dx;
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (press.current?.pointerId !== event.pointerId) return;
+    press.current = null;
+    delete event.currentTarget.dataset.dragging;
+    if (dragged.current && event.currentTarget.contains(document.activeElement)) {
+      activeRef.current?.focus({ preventScroll: true });
+    }
+  }
 
   useEffect(() => {
     const strip = stripRef.current;
@@ -379,7 +413,9 @@ function SkinFilmstrip({ skins, index, select, viewer = false }: {
     };
 
     let width = strip.clientWidth;
+    setScrollable(strip.scrollWidth > width);
     const observer = new ResizeObserver(() => {
+      setScrollable(strip.scrollWidth > strip.clientWidth);
       if (width === strip.clientWidth) return;
       width = strip.clientWidth;
       reveal("instant");
@@ -399,6 +435,16 @@ function SkinFilmstrip({ skins, index, select, viewer = false }: {
       ref={stripRef}
       role="group"
       aria-label={t(viewer ? "champion.viewerSelect" : "champion.select")}
+      data-scrollable={scrollable || undefined}
+      onPointerDown={startDrag}
+      onPointerMove={drag}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+      onClickCapture={(event) => {
+        if (dragged.current && event.detail > 0) event.stopPropagation();
+        dragged.current = false;
+      }}
     >
       {skins.map((skin, position) => (
         <button
@@ -412,7 +458,7 @@ function SkinFilmstrip({ skins, index, select, viewer = false }: {
           title={skin.name}
           onClick={() => select(position)}
         >
-          <img src={skin.imageUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />
+          <img src={skin.imageUrl} alt="" loading="lazy" draggable={false} onError={(event) => { event.currentTarget.hidden = true; }} />
           <span aria-hidden="true">{skin.name}</span>
         </button>
       ))}
