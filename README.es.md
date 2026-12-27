@@ -4,37 +4,60 @@
 
 [![CI](https://github.com/kevin0018/wikiLoL/actions/workflows/ci.yml/badge.svg)](https://github.com/kevin0018/wikiLoL/actions/workflows/ci.yml)
 
-Aplicación full stack para consultar y comparar perfiles, rangos, maestrías y
-campeones de League of Legends.
+Explora los campeones de League of Legends en dos épocas, repasa las últimas
+20 partidas de un jugador o compara dos Riot ID de regiones distintas. La
+interfaz está disponible en español e inglés y recuerda el idioma que elijas.
 
-[Demo en vivo](https://wiki-lol-k.vercel.app/) ·
-[Riot Developer Portal](https://developer.riotgames.com/apis)
+[Abrir wikiLoL](https://wiki-lol-k.vercel.app/) ·
+[Archivo de campeones](https://wiki-lol-k.vercel.app/champions) ·
+[Comparar jugadores](https://wiki-lol-k.vercel.app/compare) ·
+[Portal de desarrolladores de Riot](https://developer.riotgames.com/apis)
 
-[![Clasificación e historial de partidas de Kaori](./docs/wikiLoL-profile-es.jpg)](https://wiki-lol-k.vercel.app/account?gameName=Kaori&tagLine=EUW33&region=EUW)
+[![Galería panorámica de Ekko con su biografía y una tira de aspectos seleccionables](./docs/wikiLoL-gallery-es.jpg)](https://wiki-lol-k.vercel.app/champions/Ekko)
 
-## Características destacadas
+## League actual y LoL Classic
 
-- Buscar un Riot ID y consultar su nivel, clasificación y maestrías.
-- Consultar el historial de 20 en 20, con objetos, farm, participación en bajas
-  y multibajas. Al abrir una partida se muestra el marcador de los dos equipos
-  con el daño, el oro y el farm de cada jugador.
-- Comparar hasta 20 partidas recientes de todas las colas. El KDA usa los
-  totales, los CS/min se calculan sobre los minutos con farm conocido y la
-  participación en bajas promedia los porcentajes disponibles. La tendencia
-  mide en puntos porcentuales el cambio en la tasa de victoria entre dos
-  bloques de igual tamaño, con al menos tres partidas por bloque. Los campeones
-  se ordenan por victorias y luego por menos derrotas. Las partidas sin rol
-  asignado se muestran aparte.
-- Comparar dos jugadores —incluso de regiones distintas— mediante una URL
-  compartible.
-- Recorrer los catálogos actual y LoL Classic, filtrarlos por rol y explorar
-  sus galerías de aspectos. En Classic se puede leer la historia de los
-  campeones en un libro ilustrado y ver sus splash arts históricos.
-- Utilizar la interfaz en inglés o español, con detección del idioma del
-  navegador y preferencia manual persistente.
-- Consultar la clasificación Challenger de EUW desde la portada.
+Abre la ficha de [Ekko](https://wiki-lol-k.vercel.app/champions/Ekko) y
+arrastra las miniaturas, desliza la ilustración o usa las flechas del teclado.
+El texto cambia con el aspecto seleccionado. Si el aspecto carece de historia
+propia, la galería muestra la biografía del campeón.
 
-[![Libro ilustrado de la historia de Ahri en LoL Classic](./docs/wikiLoL-classic-es.jpg)](https://wiki-lol-k.vercel.app/champions/Jade_Ahri)
+| [Aatrox · League actual](https://wiki-lol-k.vercel.app/champions/Aatrox) | [Ahri · LoL Classic](https://wiki-lol-k.vercel.app/champions/Jade_Ahri) |
+| --- | --- |
+| [![Aspecto original de Aatrox en el visor ampliado](./docs/wikiLoL-viewer-es.jpg)](./docs/wikiLoL-viewer-es.jpg) | [![Libro ilustrado de Ahri abierto por las dos primeras páginas](./docs/wikiLoL-classic-es.jpg)](./docs/wikiLoL-classic-es.jpg) |
+| **Ampliar imagen** muestra la ilustración completa. Al ampliar el aspecto original de Aatrox, el visor carga la imagen de Riot de 1920 × 1080. | **Abrir libro** permite pasar las páginas de la historia de Ahri. El libro es exclusivo de los campeones de Classic con historia archivada. |
+
+## Perfiles y comparación
+
+Introduce un Riot ID y una región en la [portada](https://wiki-lol-k.vercel.app/)
+o abre la tarjeta de un jugador de la clasificación Challenger de EUW. El perfil
+reúne el rango, las maestrías, los resultados por rol y el historial reciente.
+Abre una partida para consultar los objetos, el daño, el oro y el farm de ambos
+equipos.
+
+[![Perfil de ejemplo con los últimos 20 resultados, porcentaje de victorias, KDA, CS por minuto e historial](./docs/wikiLoL-profile-es.jpg)](./docs/wikiLoL-profile-es.jpg)
+
+[Compara dos jugadores](https://wiki-lol-k.vercel.app/compare) y comparte el
+resultado mediante un enlace. Las capturas del perfil y la comparativa muestran
+la interfaz publicada con jugadores y partidas ficticios.
+
+<details>
+<summary>Ver la comparativa entre EUW y KR y cómo se calculan las estadísticas</summary>
+
+![Comparativa de Alpha y Bravo con sus porcentajes de victorias y maestrías](./docs/wikiLoL-compare-es.jpg)
+
+- El resumen usa hasta 20 partidas recientes de todas las colas. La muestra se
+  mantiene al consultar páginas anteriores del historial.
+- El KDA se calcula con los totales acumulados. Los CS por minuto se obtienen
+  dividiendo el farm registrado entre los minutos de esas partidas. La
+  participación en bajas es la media de los porcentajes disponibles.
+- La tendencia compara la mitad más reciente de la muestra con el mismo número
+  de partidas anteriores. Muestra el cambio en el porcentaje de victorias en
+  puntos porcentuales cuando cada grupo tiene al menos tres partidas.
+- Los mejores campeones se ordenan por victorias y, en caso de empate, por
+  menos derrotas. Las partidas sin rol asignado se muestran aparte.
+
+</details>
 
 ## Arquitectura
 
