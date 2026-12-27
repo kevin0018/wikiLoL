@@ -90,6 +90,44 @@ it("keeps a single thumbnail tab stop and shares selection and focus with the vi
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/champions/Garen?locale=en_US");
 });
 
+it("shows one biography for Original and Lord Darius and keeps a distinct skin story separate", async () => {
+  const biography = "A biography of Darius.";
+  await visit({
+    ...champion, id: "Darius", name: "Darius", lore: biography,
+    skins: [
+      { num: 0, name: "Original skin", imageUrl: "/original.jpg" },
+      { num: 1, name: "Lord Darius", imageUrl: "/lord.jpg" },
+      { num: 15, name: "God-King Darius", imageUrl: "/king.jpg", description: "Test alternate story." },
+    ],
+  });
+  const next = screen.getByRole("button", { name: "Next skin" });
+  for (const name of ["Original skin", "Lord Darius", "God-King Darius", "Original skin"]) {
+    fireEvent.load(screen.getByRole("img", { name: `${name} for Darius` }));
+    const story = screen.queryByRole("button", { name: /Champion story/ });
+    if (name === "God-King Darius") {
+      expect(screen.getAllByText("Test alternate story.")).toHaveLength(1);
+      expect(story).toBeTruthy();
+      expect(document.querySelector(".champion-lore > div > p")).toBeNull();
+    } else {
+      expect(screen.getAllByText(biography)).toHaveLength(1);
+      expect(screen.getByText(biography).closest(".skin-copy")).toBeTruthy();
+      expect(screen.getByText("Champion story")).toBeTruthy();
+      expect(story).toBeNull();
+    }
+    fireEvent.click(next);
+  }
+});
+
+it("does not repeat matching Classic lore in a book or notes, even with different markup", async () => {
+  await visit({
+    ...champion, id: "Jade_Garen", classicNotes: [champion.lore, "Separate note."],
+    skins: [{ ...champion.skins[0]!, description: "A knight<br> of   Demacia." }],
+  });
+  expect(screen.getAllByText(champion.lore)).toHaveLength(1);
+  expect(screen.getByText("Separate note.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Champion story/ })).toBeNull();
+});
+
 it("keeps the painted art and description together and ignores superseded decodes", async () => {
   await visit(champion);
   const next = screen.getByRole("button", { name: "Next skin" });

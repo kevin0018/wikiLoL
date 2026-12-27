@@ -40,15 +40,16 @@ describe("skin descriptions", () => {
     return { client: new DataDragonClient(), community };
   }
 
-  it("uses full IDs, cleans the text and excludes missing or duplicate lore from the public contract", async () => {
+  it("keeps exact skin text separate from the biography, even when both sources agree", async () => {
     const { client, community } = fixture();
     const result = championDetailSchema.parse(await client.getChampion("Darius", "en_US"));
     expect(community).toHaveBeenCalledExactlyOnceWith(
       "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champions/122.json",
       { signal: expect.any(AbortSignal) },
     );
+    expect(result.lore).toBe("A longer biography.");
     expect(result.skins).toEqual([
-      { num: 0, name: "Original skin", imageUrl: "/api/assets/skin/Darius/0.jpg" },
+      { num: 0, name: "Original skin", imageUrl: "/api/assets/skin/Darius/0.jpg", description: result.lore },
       { num: 1, name: "Another outfit", imageUrl: "/api/assets/skin/Darius/1.jpg" },
       { num: 15, name: "Test outfit", imageUrl: "/api/assets/skin/Darius/15.jpg", description: "A red cape & an axe." },
     ]);

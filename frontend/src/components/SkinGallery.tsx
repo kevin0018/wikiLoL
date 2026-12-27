@@ -10,16 +10,18 @@ interface GalleryProps {
   skins: ChampionSkin[];
 }
 
-export function SkinGallery({ championId, championName, skins, heading }: GalleryProps & { heading: ReactNode }) {
+export function SkinGallery({ championId, championName, skins, children, displayed, onDisplay }: GalleryProps & {
+  children: ReactNode;
+  displayed: ChampionSkin | undefined;
+  onDisplay: (imageUrl: string) => void;
+}) {
   const { t } = useI18n();
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
-  const [displayedUrl, setDisplayedUrl] = useState<string>();
   const expandRef = useRef<HTMLButtonElement>(null);
   const activeIndex = Math.min(index, skins.length - 1);
   const activeSkin = skins[activeIndex];
   if (!activeSkin) return null;
-  const displayed = skins.find((skin) => skin.imageUrl === displayedUrl);
   const caption = displayed ?? activeSkin;
 
   function move(direction: number) {
@@ -47,15 +49,10 @@ export function SkinGallery({ championId, championName, skins, heading }: Galler
             skin={activeSkin}
             championName={championName}
             panoramic
-            onSourceChange={(source) => setDisplayedUrl(source ? activeSkin.imageUrl : undefined)}
+            onSourceChange={() => onDisplay(activeSkin.imageUrl)}
           />
         </div>
-        <div className="skin-copy">
-          {heading}
-          {displayed?.description && (
-            <p className="skin-description" key={displayed.imageUrl}>{displayed.description}</p>
-          )}
-        </div>
+        <div className="skin-copy">{children}</div>
         <div className="skin-gallery-caption">
           <div className="skin-legend">
             <span className="utility-label">{t("champion.skins")}</span>

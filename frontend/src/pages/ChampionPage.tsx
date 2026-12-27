@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ChampionDetail } from "@wikilol/contracts";
+import { useState } from "react";
 import {
   Link,
   useLocation,
@@ -49,17 +51,6 @@ export function ChampionPage() {
 
   const data = champion.data;
   const classic = data.classicNotes !== undefined;
-  const hasStory = Boolean(data.lore || data.classicNotes?.length);
-  const heading = (
-    <header className="champion-heading">
-      <p className="eyebrow">
-        {data.roles.map((role) => t(`common.role.${role}` as TranslationKey)).join(" / ")}
-      </p>
-      <h1 className={data.name.length > 8 ? "long-name" : undefined}>{data.name}</h1>
-      <p className="champion-title">{data.title}</p>
-    </header>
-  );
-
   return (
     <PageTransition className="champion-page">
       <div className="champion-context">
@@ -78,22 +69,64 @@ export function ChampionPage() {
         <span className="champion-era">{t(classic ? "champions.classic" : "champions.current")}</span>
       </div>
 
-      {data.skins.length > 0 ? (
+      <ChampionContent key={data.id} data={data} />
+    </PageTransition>
+  );
+}
+
+function comparableStory(text: string) {
+  return text.normalize().replace(/<br\s*\/?\s*>|&nbsp;/gi, " ").replace(/<[^>]*>/g, "")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ").trim();
+}
+
+function ChampionContent({ data }: { data: ChampionDetail }) {
+  const { t } = useI18n();
+  const [displayedUrl, setDisplayedUrl] = useState<string>();
+  const displayed = data.skins.find((skin) => skin.imageUrl === displayedUrl);
+  const skin = displayed ?? data.skins[0];
+  const biography = comparableStory(data.lore);
+  const specific = Boolean(skin?.description && comparableStory(skin.description) !== biography);
+  const text = skin && (specific ? skin.description : data.lore);
+  const shown = comparableStory(text ?? "");
+  const hasSeparateStory = Boolean(biography && biography !== shown);
+  const notes = (data.classicNotes ?? []).filter((note) => comparableStory(note) !== shown);
+  const showNotes = notes.length > 0 && comparableStory(notes.join(" ")) !== shown;
+  const heading = (
+    <header className="champion-heading">
+      <p className="eyebrow">
+        {data.roles.map((role) => t(`common.role.${role}` as TranslationKey)).join(" / ")}
+      </p>
+      <h1 className={data.name.length > 8 ? "long-name" : undefined}>{data.name}</h1>
+      <p className="champion-title">{data.title}</p>
+    </header>
+  );
+
+  return (
+    <>
+      {skin ? (
         <SkinGallery
-          key={data.id}
           championId={data.id}
           championName={data.name}
           skins={data.skins}
-          heading={heading}
-        />
+          displayed={displayed}
+          onDisplay={setDisplayedUrl}
+        >
+          {heading}
+          {text && (
+            <div className="skin-description" key={skin.imageUrl}>
+              {!specific && <span className="utility-label">{t("champion.archiveLore")}</span>}
+              <p>{text}</p>
+            </div>
+          )}
+        </SkinGallery>
       ) : heading}
-      <div className="champion-story">
-        <img className="champion-emblem" src={data.imageUrl} alt={t("champion.portraitAlt", { name: data.name })} />
-        {hasStory && (
+      {(hasSeparateStory || showNotes || !skin) && (
+        <div className="champion-story">
+          <img className="champion-emblem" src={data.imageUrl} alt={t("champion.portraitAlt", { name: data.name })} />
           <section className="champion-lore">
-            {data.lore && (classic ? (
+            {hasSeparateStory && (skin || data.classicNotes ? (
               <ChampionLoreBook
-                key={data.id}
                 name={data.name}
                 lore={data.lore}
                 illustrationUrl={data.skins[0]?.imageUrl ?? data.imageUrl}
@@ -104,15 +137,15 @@ export function ChampionPage() {
                 <p>{data.lore}</p>
               </div>
             ))}
-            {Boolean(data.classicNotes?.length) && (
+            {showNotes && (
               <div>
                 <h2 className="utility-label">{t("champion.classicNotes")}</h2>
-                <ul>{data.classicNotes?.map((note, index) => <li key={index}>{note}</li>)}</ul>
+                <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
               </div>
             )}
           </section>
-        )}
-      </div>
-    </PageTransition>
+        </div>
+      )}
+    </>
   );
 }

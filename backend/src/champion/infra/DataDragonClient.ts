@@ -209,11 +209,9 @@ export class DataDragonClient implements ChampionRepository {
       });
     }
 
-    const lore = classic ? dataDragonText(archive?.lore ?? archive?.blurb ?? "") : champion.lore ?? champion.blurb;
-    const championTexts = new Set([lore, champion.lore, champion.blurb].map((text) => descriptionText(text ?? "")));
     return {
       ...this.toSummary(champion),
-      lore,
+      lore: classic ? dataDragonText(archive?.lore ?? archive?.blurb ?? "") : champion.lore ?? champion.blurb,
       ...(classic && {
         classicNotes: dataDragonText(champion.lore || champion.blurb)
           .split(/\n+/)
@@ -240,7 +238,7 @@ export class DataDragonClient implements ChampionRepository {
                   ? "Aspecto original"
                   : "Original skin"
                 : skin.name,
-            ...(description && !championTexts.has(description) && { description }),
+            ...(description && { description }),
             imageUrl: archivedSplashes?.includes(skin.num) &&
               !CLASSIC_BASE_SKIN_NUMBERS.has(skin.num) &&
               !officialClassicSplashes?.includes(skin.num)

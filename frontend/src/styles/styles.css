@@ -2304,7 +2304,7 @@ body:has(.lore-book[open]) {
   min-height: 0;
   width: min(41%, 35rem);
   margin-left: var(--scene-gutter);
-  padding-block: calc(var(--scene-height) * 0.1) 1.25rem;
+  padding-block: calc(var(--scene-height) * 0.095) 0.9rem;
   pointer-events: none;
 }
 
@@ -2324,6 +2324,12 @@ body:has(.lore-book[open]) {
   overflow-wrap: anywhere;
   white-space: pre-line;
   pointer-events: auto;
+}
+
+.skin-description .utility-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--gold-pale);
 }
 
 .skin-gallery-caption {
